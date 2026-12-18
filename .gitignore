@@ -78,3 +78,6 @@ csr_overlay.json
 csr_overlay.json.tmp
 ocr_shots/
 csr-overlay.log
+
+# fork: dossier videos (per-pilot folders, friend exports, rendered videos)
+dossiers/

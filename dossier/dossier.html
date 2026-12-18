@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Personnel Dossier</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{--c:#5fe3ff;--c2:#2aa6c9;--dim:#1d5a6e;--ink:#d8f6ff;--warn:#ffb347;--red:#ff5a4e;--bg:#03101a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+body{font-family:'Share Tech Mono',monospace;color:var(--ink)}
+#scr{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#0a2a3c 0%,#04141f 55%,#01070c 100%)}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px);mix-blend-mode:multiply;z-index:50}
+.vig{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 220px 60px rgba(0,0,0,.85);z-index:51}
+.glow{text-shadow:0 0 8px rgba(95,227,255,.55)}
+.abs{position:absolute}
+.lbl{font-size:15px;letter-spacing:3px;color:var(--c2)}
+.val{font-family:'Chakra Petch',sans-serif;font-weight:600;color:var(--ink)}
+.box{position:absolute;border:1px solid rgba(95,227,255,.35);background:linear-gradient(180deg,rgba(20,70,95,.28),rgba(5,25,38,.35))}
+.box:before,.box:after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--c)}
+.box:before{left:-2px;top:-2px;border-right:0;border-bottom:0}
+.box:after{right:-2px;bottom:-2px;border-left:0;border-top:0}
+.bh{position:absolute;left:18px;top:10px;font-size:15px;letter-spacing:4px;color:var(--c)}
+#top{left:40px;right:40px;top:26px;height:44px;border-bottom:1px solid rgba(95,227,255,.4);display:flex;justify-content:space-between;align-items:center;font-size:18px;letter-spacing:3px;color:var(--c)}
+#boot{left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;padding-left:560px;font-size:26px;line-height:44px;color:var(--c)}
+#bar{width:800px;height:14px;border:1px solid var(--c);margin-top:18px;position:relative}
+#barf{position:absolute;left:2px;top:2px;bottom:2px;background:var(--c);box-shadow:0 0 12px var(--c)}
+#hdr{left:60px;top:92px;right:420px;height:80px}
+#hdr .t{font-family:'Chakra Petch';font-weight:700;font-size:52px;letter-spacing:10px;color:var(--ink)}
+#hdr .s{font-size:18px;letter-spacing:4px;color:var(--warn);margin-top:2px}
+#ident{left:60px;top:196px;width:1380px;height:354px}
+#name{left:24px;top:40px;font-family:'Chakra Petch';font-weight:700;font-size:84px;letter-spacing:6px;color:#fff}
+.f{position:absolute;width:330px}
+.f .lbl{display:block}.f .val{font-size:24px;display:block;margin-top:1px}
+#photo{left:1480px;top:92px;width:380px;height:458px}
+#pimg{position:absolute;left:14px;top:14px;width:352px;height:400px;overflow:hidden;background:#021018}
+#pimg img{width:100%;height:100%;object-fit:cover;filter:saturate(.85) contrast(1.08)}
+#pscan{position:absolute;left:0;right:0;height:4px;background:var(--c);box-shadow:0 0 18px 4px var(--c)}
+#pcap{position:absolute;left:14px;right:14px;bottom:10px;font-size:15px;letter-spacing:3px;color:var(--c);display:flex;justify-content:space-between}
+#stats{left:60px;top:578px;width:1800px;height:132px}
+.st{position:absolute;top:0;width:290px;height:132px;padding:22px 0 0 22px;border-left:1px solid rgba(95,227,255,.25)}
+.st .val{font-size:54px;line-height:60px}.st .u{font-size:22px;color:var(--c2);margin-left:6px}
+#ships{left:60px;top:740px;width:960px;height:300px}
+.sr{position:absolute;left:18px;height:46px;width:924px}
+.sr img{position:absolute;left:0;top:0;height:46px;width:132px;object-fit:cover;border:1px solid rgba(95,227,255,.3)}
+.sr .n{position:absolute;left:148px;top:0;font-family:'Chakra Petch';font-weight:600;font-size:24px}
+.sr .r{position:absolute;left:148px;top:27px;font-size:14px;letter-spacing:2px;color:var(--c2)}
+.sr .b{position:absolute;left:400px;top:16px;height:14px;background:linear-gradient(90deg,var(--c2),var(--c));box-shadow:0 0 10px rgba(95,227,255,.5)}
+.sr .h{position:absolute;right:0;top:6px;font-family:'Chakra Petch';font-size:26px;font-weight:600}
+#chart{left:1050px;top:740px;width:810px;height:300px}
+#notes{left:720px;top:150px;font-size:19px;line-height:34px;color:var(--ink);white-space:pre}
+#stamp{left:1450px;top:430px;width:440px;padding:14px 0;text-align:center;border:5px solid var(--red);color:var(--red);font-family:'Chakra Petch';font-weight:700;font-size:36px;letter-spacing:4px;transform-origin:center;z-index:40;text-shadow:0 0 14px rgba(255,90,78,.6);box-shadow:0 0 24px rgba(255,90,78,.4),inset 0 0 24px rgba(255,90,78,.3);background:rgba(30,0,0,.35)}
+#foot{left:60px;right:60px;bottom:14px;font-size:14px;letter-spacing:3px;color:var(--dim);display:flex;justify-content:space-between}
+.cur{display:inline-block;width:.6em;background:var(--c);color:transparent}
+</style></head>
+<body>
+<div id="scr">
+  <div id="top" class="abs glow"><span>ASOP // FLEET TERMINAL · NODE LOR-TEASA-07</span><span id="clock">2956.12.16 · 21:04:00 SET</span></div>
+
+  <div id="boot" class="abs glow"><div id="bootl"></div><div id="bar"><div id="barf"></div></div></div>
+
+  <div id="dos" class="abs" style="inset:0">
+    <div id="hdr" class="abs"><div class="t glow" id="hdrt"></div><div class="s" id="hdrs"></div></div>
+
+    <div id="ident" class="box"><div class="bh">SUBJECT RECORD</div>
+      <div id="name" class="abs glow"></div>
+      <div id="fields"></div>
+      <div class="abs lbl" style="left:720px;top:118px;color:var(--warn)" id="nh"></div><div id="notes" class="abs"></div>
+    </div>
+
+    <div id="photo" class="box"><div id="pimg"><img id="pphoto"><div id="pscan"></div></div>
+      <div id="pcap"><span id="pc1">SUBJECT IMAGE</span><span id="pc2"></span></div></div>
+
+    <div id="stats" class="box"></div>
+    <div id="ships" class="box"><div class="bh">PRIMARY VESSELS · HOURS ABOARD</div></div>
+    <div id="chart" class="box"><div class="bh" id="chh">ACTIVITY · HOURS PER WEEK</div>
+      <svg id="svg" width="810" height="300" style="position:absolute;left:0;top:0"></svg></div>
+    <div id="stamp" class="abs">CLEARED FOR DUTY</div>
+    <div id="foot" class="abs"><span>SOURCE: FLIGHT RECORDER LOGS 2955.12.29 – 2956.12.16</span><span>GXL FLEET · INTERNAL</span></div>
+  </div>
+  <div class="scan"></div><div class="vig"></div>
+</div>
+<script>const P=(new URLSearchParams(location.search).get('p')||'files/none').replace(/\/?$/,'/');document.write('<script src="'+P+'data.js"><\/script>')</script>
+<script>
+const Q=new URLSearchParams(location.search);
+// section start times (seconds); overridden by ?cues=JSON for the narrated cut
+let CUE={boot:0,frame:3.6,ident:4.2,photo:5.2,stats:9,ships:14,chart:21,notes:27.5,stamp:34,end:40};
+if(Q.get('cues'))Object.assign(CUE,JSON.parse(Q.get('cues')));
+const D=window.DOSSIER_DATA;
+const SCD=iso=>{const [y,m,d]=iso.split('-');return `${+y+930}.${m}.${d}`};
+document.getElementById('pphoto').src=P+'photo.jpg';
+document.querySelector('#foot').innerHTML=`<span>SOURCE: FLIGHT RECORDER LOGS ${SCD(D.first)} – ${SCD(D.last)}</span><span>${D.org} · INTERNAL</span>`;
+const EV=[];   // sound events [t,kind], exported for the audio mixer
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>{x=cl(x);return 1-Math.pow(1-x,3)};
+const pr=(t,t0,d)=>cl((t-t0)/d);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const $=id=>document.getElementById(id);
+function type(s,t,t0,cps=38,kind='type'){EV.push([t0,kind,s.length/cps]);const n=Math.floor(cl((t-t0)*cps,0,s.length));return s.slice(0,n)}
+function cursor(t,on){return on&&(Math.floor(t*3)%2==0)?'<span class="cur">_</span>':''}
+
+// ---------- static build ----------
+const FIELDS=D.fields;
+FIELDS.forEach((f,i)=>{const d=document.createElement('div');d.className='f';d.id='f'+i;
+ d.style.left=(24+(i%2)*340)+'px';$('fields').appendChild(d)});
+const STATS=D.stats;
+STATS.forEach((s,i)=>{const d=document.createElement('div');d.className='st';d.style.left=(i*300)+'px';
+ d.innerHTML=`<span class="lbl">${s[0]}</span><div><span class="val" id="sv${i}">0</span><span class="u">${s[2]}</span></div>`;
+ if(i==0)d.style.borderLeft='0';$('stats').appendChild(d)});
+const SH=D.ships.slice(0,5);const MAXH=SH[0][1][1];
+SH.forEach((s,i)=>{const d=document.createElement('div');d.className='sr';d.id='sr'+i;d.style.top=(46+i*50)+'px';
+ const img=s[2]?P+s[2]:'';
+ d.innerHTML=`<img src="${img}"><div class="n">${s[0].toUpperCase()}</div><div class="r">${s[1][0].toUpperCase()}</div><div class="b" id="sb${i}"></div><div class="h" id="sh${i}"></div>`;
+ $('ships').appendChild(d)});
+// chart geometry
+const W=D.weeks,CX=60,CY=60,CW=720,CH=200,MX=Math.ceil(Math.max(...W)/20)*20;
+const px=i=>CX+i*CW/(W.length-1),py=v=>CY+CH-v/MX*CH;
+let grid='';for(let g=0;g<=MX;g+=MX/4){grid+=`<line x1="${CX}" x2="${CX+CW}" y1="${py(g)}" y2="${py(g)}" stroke="rgba(95,227,255,.12)"/><text x="${CX-10}" y="${py(g)+5}" fill="#2aa6c9" font-size="14" text-anchor="end" font-family="Share Tech Mono">${g}</text>`}
+const pts=W.map((v,i)=>px(i).toFixed(1)+','+py(v).toFixed(1)).join(' ');
+const MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+let mlab='';const STEP=D.step||7;const d0=new Date(D.first+'T00:00:00');const LSTEP=STEP==7?8:Math.max(1,Math.round(W.length/7));for(let i=0;i<W.length;i+=LSTEP){const d=new Date(d0.getTime()+i*STEP*864e5);mlab+=`<text x="${px(i)}" y="${CY+CH+22}" fill="#2aa6c9" font-size="14" text-anchor="middle" font-family="Share Tech Mono">${STEP<7?d.getDate()+' ':''}${MONTHS[d.getMonth()]}</text>`}
+if(STEP<7)document.getElementById('chh').textContent='ACTIVITY · HOURS PER DAY';
+$('svg').innerHTML=grid+mlab+`<polygon id="cfill" points="${CX},${CY+CH} ${pts} ${CX+CW},${CY+CH}" fill="url(#gr)"/><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(95,227,255,.35)"/><stop offset="1" stop-color="rgba(95,227,255,0)"/></linearGradient><clipPath id="clip"><rect id="crect" x="0" y="0" width="0" height="300"/></clipPath></defs><polyline id="cline" points="${pts}" fill="none" stroke="#5fe3ff" stroke-width="2.5" style="filter:drop-shadow(0 0 4px #5fe3ff)"/><circle id="cdot" r="5" fill="#fff"/>`;
+$('cline').setAttribute('clip-path','url(#clip)');$('cfill').setAttribute('clip-path','url(#clip)');
+const PEAK=W.indexOf(Math.max(...W));
+
+const NOTES=D.notes;
+
+// ---------- render(t) ----------
+function render(t){
+  EV.length=0;
+  // clock ticks
+  const s=4+Math.floor(t);$('clock').textContent=`${SCD(D.last)} · 21:04:${String(s%60).padStart(2,'0')} SET`;
+  // boot
+  const bootOut=pr(t,CUE.frame-0.5,0.5);
+  $('boot').style.opacity=1-bootOut;
+  const B=["ESTABLISHING SECURE LINK ............ OK","QUERY: PERSONNEL RECORD // "+D.handle.toUpperCase(),"DECRYPTING FILE "+D.file];
+  let bl='';B.forEach((l,i)=>{const t0=0.3+i*0.85;if(t>=t0)bl+=type(l,t,t0,60)+'<br>'});
+  const bp=ease(pr(t,2.6,0.8));$('barf').style.width=(bp*796)+'px';EV.push([2.6,'sweep']);
+  if(bp>=1){bl+='<span style="color:#9fffb0">ACCESS GRANTED</span>';EV.push([3.4,'grant'])}
+  $('bootl').innerHTML=bl;
+  // dossier frame
+  const fa=pr(t,CUE.frame,0.6);$('dos').style.opacity=fa;
+  // flicker on reveal
+  if(t>CUE.frame&&t<CUE.frame+0.6)$('dos').style.opacity=fa*(0.6+0.4*((Math.floor(t*40)%3)?1:0.3));
+  $('hdrt').textContent=type('PERSONNEL DOSSIER',t,CUE.frame,30);
+  $('hdrs').textContent=t>CUE.frame+0.5?type('FILE '+D.file+' · CLASSIFICATION: FLEET EYES ONLY',t,CUE.frame+0.5,50):'';
+  // boxes slide
+  [['ident',CUE.ident],['photo',CUE.photo],['stats',CUE.stats],['ships',CUE.ships],['chart',CUE.chart]].forEach(([id,t0])=>{
+    const p=ease(pr(t,t0-0.3,0.5));const e=$(id);e.style.opacity=p;e.style.transform=`translateY(${(1-p)*20}px)`;EV.push([t0-0.3,'box'])});
+  // identity
+  $('name').innerHTML=type(D.name,t,CUE.ident+0.2,14,'big')+cursor(t,t<CUE.ident+2);
+  FIELDS.forEach((f,i)=>{const t0=CUE.ident+1+i*0.22;const e=$('f'+i);
+    e.style.top=(140+Math.floor(i/2)*52)+'px';
+    e.innerHTML=t>=t0?`<span class="lbl">${f[0]}</span><span class="val">${type(f[1],t,t0,40)}</span>`:''});
+  // notes (replace fields? no: below them)
+  let nt='';NOTES.forEach((l,i)=>{const t0=CUE.notes+i*1.1;if(t>=t0)nt+=type(l,t,t0,45)+'\n'});
+  // photo
+  const ps=pr(t,CUE.photo,1.6);
+  $('pimg').querySelector('img').style.clipPath=`inset(0 0 ${(1-ps)*100}% 0)`;
+  $('pscan').style.top=(ps*400-2)+'px';$('pscan').style.opacity=ps>0&&ps<1?1:0;
+  if(ps>0&&ps<1)EV.push([CUE.photo,'scan',1.6]);
+  $('pc2').textContent=t>CUE.photo+1.8?type('ID VERIFIED',t,CUE.photo+1.8,20,'ok'):'';
+  $('pc2').style.color='#9fffb0';
+  // slow push on photo (light)
+  $('pimg').querySelector('img').style.transform=`scale(${1.04+0.04*cl((t-CUE.photo)/30)})`;
+  // stats count
+  STATS.forEach((s,i)=>{const t0=CUE.stats+0.2+i*0.35;const p=ease(pr(t,t0,1.6));$('sv'+i).textContent=fmt(s[1]*p);if(t>=t0)EV.push([t0,'count',1.6])});
+  // ships
+  SH.forEach((s,i)=>{const t0=CUE.ships+0.3+i*0.7;const p=ease(pr(t,t0,1.2));const r=$('sr'+i);r.style.opacity=pr(t,t0-0.2,0.3);
+    $('sb'+i).style.width=(p*s[1][1]/MAXH*420)+'px';$('sh'+i).textContent=(s[1][1]<10?(s[1][1]*p).toFixed(1):fmt(s[1][1]*p))+' H';EV.push([t0,'row'])});
+  // chart
+  const cp=ease(pr(t,CUE.chart+0.2,3.2));const cx=CX+cp*CW;
+  $('crect').setAttribute('width',cx);
+  const wi=cl(Math.round(cp*(W.length-1)),0,W.length-1);$('cdot').setAttribute('cx',px(wi));$('cdot').setAttribute('cy',py(W[wi]));
+  $('cdot').style.opacity=cp>0?1:0;EV.push([CUE.chart+0.2,'draw',3.2]);
+  // notes typed into ident box: shrink fields? fields occupy 140-336; notes area below
+  $('notes').textContent=nt;$('nh').textContent=t>=CUE.notes-0.4?'ANALYST NOTES':'';
+  // stamp
+  const sp=pr(t,CUE.stamp,0.35);const st=$('stamp');
+  st.style.opacity=sp>0?1:0;st.style.transform=`rotate(-8deg) scale(${2.4-1.4*ease(sp)})`;EV.push([CUE.stamp+0.3,'stamp']);
+  // end fade
+  $('scr').style.opacity=1-pr(t,CUE.end,1.5);
+}
+window.render=render;window.CUE=CUE;window.EVENTS=()=>{render(999);return EV.slice()};
+if(Q.get('play')){   // live preview: play in real time (CSR's Dossier page)
+  const t0=performance.now(), end=CUE.end+1.5;
+  const tick=()=>{const t=(performance.now()-t0)/1000;render(Math.min(t,end));if(t<end)requestAnimationFrame(tick);else parent.postMessage({dossier:'ended'},'*')};
+  document.fonts.ready.then(()=>requestAnimationFrame(tick));
+}else render(+(Q.get('t')||8));
+</script>
+</body></html>

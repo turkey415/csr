@@ -47,6 +47,8 @@ import sc_trade   # fork: Trade runs section
 import sc_market  # fork: terminal trade advice (UEX prices)
 import sc_overlay  # fork: in-game trade overlay + auto-load timer
 import sc_history  # fork: career history chart on the Overview
+import sc_dossier  # fork: personnel dossier videos
+sc_dossier.SC = sys.modules[__name__]
 import sc_rawlogs   # fork: raw log archive
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -5563,11 +5565,11 @@ def render_html(data):
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
-            .replace("/*__SCMAP_CSS__*/", sc_map.MAP_CSS + sc_trade.CSS + sc_market.CSS + sc_history.CSS)
-            .replace("<!--__SCMAP_NAV__-->", sc_map.MAP_NAV + sc_trade.NAV)
-            .replace("/*__SCMAP_ICON__*/", sc_map.MAP_ICON + sc_trade.ICON)
+            .replace("/*__SCMAP_CSS__*/", sc_map.MAP_CSS + sc_trade.CSS + sc_market.CSS + sc_history.CSS + sc_dossier.CSS)
+            .replace("<!--__SCMAP_NAV__-->", sc_map.MAP_NAV + sc_trade.NAV + sc_dossier.NAV)
+            .replace("/*__SCMAP_ICON__*/", sc_map.MAP_ICON + sc_trade.ICON + sc_dossier.ICON)
             .replace("/*__SCMAP_JS__*/", "const SCMAP = " + sc_map.map_payload(resource_dir()) + ";\n" + sc_map.MAP_JS
-                     + sc_trade.JS + sc_market.JS + sc_history.JS)
+                     + sc_trade.JS + sc_market.JS + sc_history.JS + sc_dossier.JS)
             .replace("/*__DATA__*/", payload))
 
 
@@ -7944,6 +7946,7 @@ const SECTIONS = {
   orgs:{title:'Orgs & Profile', fn:secOrgs},
   starmap:{title:'Starmap', fn:secStarmap},
   trade:{title:'Trade Runs', fn:secTrade},
+  dossier:{title:'Dossier', fn:secDossier},   // fork: dossier videos
 };
 
 // Compact secondary stat — a horizontal strip rather than another big tile, so the
@@ -10905,6 +10908,15 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 stamp = datetime.now().strftime("%Y-%m-%d")
                 self._send(200, raw, "application/json",
                            extra={"Content-Disposition": f'attachment; filename="CSR-archive-{stamp}.json"'})
+            elif p.startswith(("/dossier/", "/api/dossier/")):   # fork: dossier videos
+                try:
+                    r = sc_dossier.get(p, self.path.partition("?")[2])
+                except Exception as e:
+                    r = (500, json.dumps({"ok": False, "error": str(e)}), "application/json", None)
+                if r is None:
+                    self._send(404, "{}")
+                else:
+                    self._send(r[0], r[1], r[2], extra=r[3])
             else:
                 self._send(404, "{}")
 
@@ -10963,6 +10975,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     return
                 f = sc_overlay.set_config if p.endswith("config") else sc_overlay.set_ocr
                 self._send(200, json.dumps(f(self._body())))
+            elif p.startswith("/api/dossier/"):   # fork: dossier videos
+                if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                    self._send(415, "{}")   # forces a CORS preflight, so other sites can't post here
+                    return
+                r = sc_dossier.post(p, self._body(), self.server.server_address[1])
+                self._send(*(r or (404, "{}")))
             elif p == "/api/set-folder":           # paste-the-path fallback
                 try:
                     path = json.loads(self._body() or "{}").get("path", "")
