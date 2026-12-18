@@ -17,13 +17,18 @@ __pycache__/
 CSR.html
 sc_stats.html
 CSR-v*.zip
+CSR-v*.sha256.txt
 csr_icon.png
 
 # Per-user runtime data & caches
 CSR-data/
 csr_config.json
+# your pinned blueprints and main accounts
+csr_prefs.json
 # each user's accumulated session archive — personal play history
 csr_archive.json
+# telemetry recordings from source runs, they carry the wallet balance
+/telemetry/
 # each user's own ship/gun art cache (~9 MB, fetched per install)
 sc_images.json
 
@@ -81,3 +86,5 @@ csr-overlay.log
 
 # fork: dossier videos (per-pilot folders, friend exports, rendered videos)
 dossiers/
+slate_last_ship.json
+sc_updates.json
