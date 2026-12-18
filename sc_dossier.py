@@ -302,7 +302,7 @@ def summary(slug):
     prof = _read_json(os.path.join(d, "profile.json"), {}) or {}
     out = os.path.join(d, "out")
     vids = []
-    for cut in ("silent", "narrated", "short"):
+    for cut in ("silent", "narrated", "short", "short_noaudio"):
         f = os.path.join(out, f"dossier_{cut}.mp4")
         if os.path.isfile(f):
             vids.append({"cut": cut, "file": f"out/dossier_{cut}.mp4", "size": os.path.getsize(f),
@@ -799,7 +799,7 @@ function dsrEditor(c){
   const t=DSR.tools, can=t.browser&&t.ffmpeg&&t.numpy, j=c.job||{};
   const hs=(c.handles||[]).map(([h,n])=>`<option value="${dsrE(h)}"${h===c.handle?' selected':''}>${dsrE(h)} (${n})</option>`).join('');
   const vids=c.videos.map(v=>`<div style="margin-top:10px"><span class="dsr-lbl">${v.cut} cut · ${(v.size/1048576).toFixed(1)} MB · ${dsrE(v.when.replace('T',' '))}</span>
-      <video class="dsr-vid" style="${v.cut==='short'?'max-width:300px':''}" controls preload="metadata" src="/dossier/files/${c.slug}/${v.file}?v=${encodeURIComponent(v.when)}"></video>
+      <video class="dsr-vid" style="${v.cut.startsWith('short')?'max-width:300px':''}" controls preload="metadata" src="/dossier/files/${c.slug}/${v.file}?v=${encodeURIComponent(v.when)}"></video>
       <div><a class="dsr-b" style="display:inline-block;margin-top:6px;text-decoration:none" href="/dossier/files/${c.slug}/${v.file}?dl=1">Download ${v.cut} MP4</a></div></div>`).join('');
   const busy=j.running, pct=j.frames?Math.round(100*j.frame/j.frames):0;
   const prog=busy?`<div class="dsr-note" id="dsrStage">${dsrStage(j)}</div><div class="dsr-bar"><i id="dsrBar" style="width:${pct}%"></i></div>`:
@@ -818,7 +818,7 @@ function dsrEditor(c){
         <button class="dsr-b pri" id="dsrRender" ${can&&!busy?'':'disabled'}>${c.videos.length?'Render again':'Render video'}</button>
         <label class="dsr-note"><input type="checkbox" id="dsrLong" checked> full cut (16:9)</label>
         ${c.has_narration?`<label class="dsr-note"><input type="checkbox" id="dsrNar" checked> narrated cut</label>`:''}
-        <label class="dsr-note"><input type="checkbox" id="dsrShort" checked> short (9:16, 22 s)</label>
+        <label class="dsr-note"><input type="checkbox" id="dsrShort" checked> short (9:16, 24 s, also a no-audio copy)</label>
         ${busy?`<button class="dsr-b red" id="dsrCancel">Cancel</button>`:''}</div>
       <div style="margin-top:10px">${prog}</div>
       ${vids}

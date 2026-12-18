@@ -56,16 +56,6 @@ def mix(PROF, cut):
     L += (bed + hiss) * fade * bedg
     R += (bed * 0.97 + np.roll(hiss, 900)) * fade * bedg
 
-    # --- short cut: a pulse under the scenes (120 bpm kick + off-beat tick) ---
-    if cut == 'short':
-        kt = np.arange(int(.35 * SR)) / SR
-        kick = np.sin(2 * np.pi * (52 * np.exp(-kt * 9) + 38) * kt) * np.exp(-kt * 9)
-        t = 1.0
-        while t < dur - 1.2:
-            add(kick, t, 0.55)
-            add(click(7000 + 500 * rng.random(), .02), t + 0.25, 0.05)
-            t += 0.5
-
     # --- UI events from the page ---
     ev = json.load(open(os.path.join(PROF, 'out', f'{cut}_video.events.json')))
     seen = set()
@@ -105,6 +95,22 @@ def mix(PROF, cut):
             add(tone(660, .18, r=.05), t0, .09 * ui); add(tone(990, .18, r=.05), t0 + .07, .06 * ui)
         elif kind == 'draw':
             add(sweep(400, 900, d, .045 * ui), t0)
+        elif kind == 'power':      # CRT switching on: thump + rising whine
+            t = np.arange(int(.5 * SR)) / SR
+            add(np.sin(2 * np.pi * (60 * np.exp(-t * 10) + 30) * t) * np.exp(-t * 8), t0, .5 * ui)
+            add(sweep(200, 9000, .45, .05 * ui), t0)
+        elif kind == 'static':     # radio static that clears as the signal locks
+            m = int(d * SR)
+            nz = rng.standard_normal(m)
+            nz = nz - np.convolve(nz, np.ones(6) / 6, mode='same')        # hiss: high-passed noise
+            crackle = (rng.random(m) > .9993) * rng.standard_normal(m) * 6
+            tt = np.arange(m) / SR
+            envs = np.minimum(1, tt / .05) * np.clip(1 - (tt - (d - .7)) / .7, .12, 1)
+            add((nz * .5 + crackle) * envs, t0, .22 * ui, 0)
+        elif kind == 'blip':
+            add(tone(900 + 160 * d, .09, r=.03), t0, .10 * ui)
+        elif kind == 'lock':
+            add(tone(1175, .2, r=.07), t0, .14 * ui); add(tone(1568, .35, r=.12), t0 + .1, .12 * ui)
         elif kind == 'stamp':
             t = np.arange(int(.6 * SR)) / SR
             thump = np.sin(2 * np.pi * (70 * np.exp(-t * 6) + 40) * t) * np.exp(-t * 7)
@@ -130,4 +136,7 @@ def mix(PROF, cut):
     subprocess.run([FF, '-v', 'error', '-y', '-i', vid, '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-',
                     '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out],
                    input=pcm, check=True)
+    if cut == 'short':          # video-only copy, for putting your own music under it
+        subprocess.run([FF, '-v', 'error', '-y', '-i', vid, '-c:v', 'copy', '-an', '-movflags', '+faststart',
+                        os.path.join(PROF, 'out', 'dossier_short_noaudio.mp4')], check=True)
     return out

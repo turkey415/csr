@@ -70,6 +70,17 @@ body{font-family:'Share Tech Mono',monospace;color:var(--ink)}
 #e3{margin-top:90px;padding:26px 50px;border:3px solid var(--c);font-family:'Chakra Petch';font-weight:700;font-size:48px;letter-spacing:6px;color:var(--c);box-shadow:0 0 30px rgba(95,227,255,.3)}
 #e4{margin-top:30px;font-size:26px;letter-spacing:3px;color:var(--c2)}
 #e5{position:absolute;bottom:70px;left:0;right:0;font-size:20px;letter-spacing:3px;color:var(--dim)}
+/* transmission intro */
+#tx{position:absolute;inset:0;z-index:40;background:#000;overflow:hidden}
+#tnoise{position:absolute;inset:0;width:1080px;height:1920px;image-rendering:pixelated}
+#tcrt{position:absolute;left:50%;top:50%;background:#dff8ff;box-shadow:0 0 40px 10px rgba(160,240,255,.8)}
+#tui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--c)}
+#tin{font-family:'Chakra Petch';font-weight:700;font-size:70px;letter-spacing:8px;color:#fff;text-shadow:0 0 18px rgba(95,227,255,.9)}
+#tdot{display:inline-block;width:30px;height:30px;border-radius:50%;background:var(--red);box-shadow:0 0 18px var(--red);margin-right:22px;vertical-align:middle}
+#tsig{display:flex;gap:12px;align-items:flex-end;height:120px;margin:60px 0 40px}
+#tsig i{display:block;width:34px;background:rgba(95,227,255,.15);border:2px solid rgba(95,227,255,.5)}
+#tfreq{font-size:32px;letter-spacing:5px;line-height:56px}
+#tsrc{font-size:26px;letter-spacing:5px;color:var(--warn);margin-top:24px}
 #foot{left:60px;right:60px;bottom:40px;font-size:18px;letter-spacing:3px;color:var(--dim);display:flex;justify-content:space-between}
 .cur{display:inline-block;width:.6em;background:var(--c);color:transparent}
 </style></head>
@@ -105,6 +116,10 @@ body{font-family:'Share Tech Mono',monospace;color:var(--ink)}
     <div id="e5">FAN-MADE · NOT AFFILIATED WITH CIG / RSI</div>
   </div></div>
 
+  <div id="tx"><canvas id="tnoise" width="216" height="384"></canvas><div id="tcrt"></div>
+    <div id="tui"><div id="tin"><span id="tdot"></span><span id="tint"></span></div>
+      <div id="tsig"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="tfreq"></div><div id="tsrc"></div></div></div>
   <div id="foot" class="abs"><span id="footl"></span><span id="footr"></span></div>
   <div class="scan"></div><div class="vig"></div>
 </div>
@@ -163,8 +178,7 @@ function scene(id,t,a,b,slide=true){
 }
 
 // ---------- render(t) ----------
-function render(t){
-  EV.length=0;
+function renderMain(t){
   const s=7+Math.floor(t);$('clock').textContent=`${SCD(D.last)} · 21:04:${String(s%60).padStart(2,'0')}`;
   // boot (fast)
   const B=['QUERY: PERSONNEL // '+D.handle.toUpperCase()];
@@ -210,10 +224,57 @@ function render(t){
   $('e4').style.opacity=pr(t,T.s5+1.0,0.4);if(t>=T.s5+0.5)EV.push([T.s5+0.5,'grant']);
   $('scr').style.opacity=1-pr(t,T.end-0.6,0.6);
 }
+// ---------- transmission intro (0 .. INTRO s) ----------
+const INTRO=2.6;
+window.LEN=T.end+INTRO;
+const TXC=$('tnoise').getContext('2d'), TXI=TXC.createImageData(216,384);
+function noise(seed, amt){   // deterministic static: same frame number, same picture
+  let x=(seed*2654435761)>>>0; const d=TXI.data;
+  for(let i=0;i<d.length;i+=4){ x^=x<<13; x>>>=0; x^=x>>>17; x^=x<<5; x>>>=0;
+    const v=(x&255)*amt; d[i]=v*0.75; d[i+1]=v*0.95; d[i+2]=v; d[i+3]=255; }
+  // rolling bright band
+  const band=Math.floor((seed*7)%384);
+  for(let y=band;y<Math.min(384,band+10);y++)for(let xx=0;xx<216;xx++){const i=(y*216+xx)*4;d[i]=Math.min(255,d[i]+50);d[i+1]=Math.min(255,d[i+1]+60);d[i+2]=Math.min(255,d[i+2]+70)}
+  TXC.putImageData(TXI,0,0);
+}
+function renderTx(t){
+  const tx=$('tx'), crt=$('tcrt');
+  if(t>=INTRO){ tx.style.opacity=0; tx.style.visibility='hidden'; }
+  else { tx.style.visibility='visible'; tx.style.opacity=1-pr(t,INTRO-0.25,0.25); }
+  EV.push([0.05,'power']); EV.push([0.45,'static',1.75]);
+  // CRT power-on: dot -> line -> full screen
+  const a=pr(t,0.05,0.2), b=pr(t,0.25,0.2);
+  const w=10+a*1070, h=b>0?6+b*1914:6;
+  crt.style.width=w+'px'; crt.style.height=h+'px'; crt.style.marginLeft=(-w/2)+'px'; crt.style.marginTop=(-h/2)+'px';
+  crt.style.opacity=t<0.05?0:(1-pr(t,0.45,0.2)); 
+  // static, fading as the signal locks
+  const lock=pr(t,1.5,0.5);
+  noise(Math.floor(t*30)+1, t<0.45?0:0.85*(1-0.75*lock));
+  $('tnoise').style.opacity=t<0.4?0:1;
+  // UI
+  const ui=$('tui'); ui.style.opacity=t<0.6?0:1;
+  const tear=(t>0.6&&t<2.3&&(Math.floor(t*30)%7==0))?(((Math.floor(t*97)%5)-2)*14):0;
+  ui.style.transform=`translateX(${tear}px)`;
+  $('tdot').style.opacity=(Math.floor(t*4)%2==0)?1:0.2;
+  $('tint').textContent=t>=0.6?type('INCOMING TRANSMISSION',t,0.6,40,'big'):'';
+  [...document.querySelectorAll('#tsig i')].forEach((e,i)=>{const t0=0.95+i*0.11;const on=t>=t0;
+    e.style.height=(30+i*16)+'px';e.style.background=on?'var(--c)':'rgba(95,227,255,.15)';e.style.boxShadow=on?'0 0 14px var(--c)':'none';EV.push([t0,'blip',i])});
+  const f=(1415.7+(1-lock)*Math.sin(t*23)*3.1).toFixed(1);
+  $('tfreq').innerHTML=t<0.9?'':(lock<1?`FREQ ${f} MHz · LOCKING<span class="cur">_</span>`:`FREQ 1415.7 MHz · <span style="color:var(--ok)">SIGNAL LOCKED</span>`);
+  if(lock>=1) EV.push([2.0,'lock']);
+  $('tsrc').textContent=t>=1.6?type('SOURCE: '+D.org+' COMMAND',t,1.6,50):'';
+}
+function render(t){
+  EV.length=0;
+  renderTx(t);
+  const n=EV.length;
+  renderMain(t-INTRO);
+  for(let k=n;k<EV.length;k++) EV[k][0]+=INTRO;
+}
 window.render=render;window.EVENTS=()=>{render(999);return EV.slice()};
 if(Q.get('play')){
   const t0=performance.now();
-  const tick=()=>{const t=(performance.now()-t0)/1000;render(Math.min(t,T.end));if(t<T.end)requestAnimationFrame(tick);else parent.postMessage({dossier:'ended'},'*')};
+  const tick=()=>{const t=(performance.now()-t0)/1000;render(Math.min(t,LEN));if(t<LEN)requestAnimationFrame(tick);else parent.postMessage({dossier:'ended'},'*')};
   document.fonts.ready.then(()=>requestAnimationFrame(tick));
 }else render(+(Q.get('t')||8));
 </script>
