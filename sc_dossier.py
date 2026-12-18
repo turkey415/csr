@@ -236,10 +236,18 @@ def build(slug):
         try:
             rec = SC.SHIPS.match_display(n) if SC.SHIPS.ok else None
             uri = SC._ship_img(rec) if rec else None
-            if uri and uri.startswith("data:image"):
+            raw = None
+            if uri and uri.startswith("data:image"):          # CSR 1.x: embedded picture
+                raw = base64.b64decode(uri.split(",", 1)[1])
+            elif uri and uri.startswith(("https://", "http://", "//")):   # CSR 2.x: the store render's url
+                if uri.startswith("//"):
+                    uri = "https:" + uri
+                req = urllib.request.Request(uri, headers={"User-Agent": "CSR-dossier"})
+                raw = urllib.request.urlopen(req, timeout=20).read(8 << 20)
+            if raw and raw[:3] in (b"\xff\xd8\xff", b"\x89PN", b"RIF"):
                 img = f"ship_{i}.jpg"
                 with open(os.path.join(d, img), "wb") as f:
-                    f.write(base64.b64decode(uri.split(",", 1)[1]))
+                    f.write(raw)
         except Exception:
             img = ""
         if not img:
@@ -294,7 +302,7 @@ def summary(slug):
     prof = _read_json(os.path.join(d, "profile.json"), {}) or {}
     out = os.path.join(d, "out")
     vids = []
-    for cut in ("silent", "narrated"):
+    for cut in ("silent", "narrated", "short"):
         f = os.path.join(out, f"dossier_{cut}.mp4")
         if os.path.isfile(f):
             vids.append({"cut": cut, "file": f"out/dossier_{cut}.mp4", "size": os.path.getsize(f),
@@ -495,14 +503,15 @@ class _WS:
             pass
 
 
-def _record(job, port, slug, out, secs, cues):
-    """Step render(t) in a headless browser and pipe JPEG frames to ffmpeg."""
+def _record(job, port, slug, out, secs, cues, page="view", size=(1920, 1080)):
+    """Step render(t) in a headless browser and pipe JPEG frames to ffmpeg.
+    page "short" is the vertical cut; secs None = the page's own length (window.LEN)."""
     browser = _browser()
     dbg = 9300 + int.from_bytes(os.urandom(2), "big") % 600
     profile_dir = tempfile.mkdtemp(prefix="csr-dossier-browser-")
     proc = subprocess.Popen([browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio",
                              f"--remote-debugging-port={dbg}", f"--user-data-dir={profile_dir}",
-                             "--window-size=1920,1080", "about:blank"],
+                             f"--window-size={size[0]},{size[1]}", "about:blank"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ws = ff = None
     try:
@@ -519,14 +528,16 @@ def _record(job, port, slug, out, secs, cues):
         if not tgt:
             raise RuntimeError("the browser did not start")
         ws = _WS(tgt["webSocketDebuggerUrl"])
-        ws.call("Emulation.setDeviceMetricsOverride", width=1920, height=1080, deviceScaleFactor=1, mobile=False)
+        ws.call("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
         q = urllib.parse.urlencode({"p": f"files/{slug}", "t": "0", **({"cues": cues} if cues else {})})
-        ws.call("Page.navigate", url=f"http://127.0.0.1:{port}/dossier/view?{q}")
+        ws.call("Page.navigate", url=f"http://127.0.0.1:{port}/dossier/{page}?{q}")
         time.sleep(1.5)
         ws.call("Runtime.evaluate", expression="document.fonts.ready", awaitPromise=True)
         ev = ws.call("Runtime.evaluate", expression="JSON.stringify(EVENTS())", returnByValue=True)
         with open(out.replace(".mp4", ".events.json"), "w") as f:
             f.write(ev["result"]["value"])
+        if secs is None:
+            secs = float(ws.call("Runtime.evaluate", expression="window.LEN||0", returnByValue=True)["result"]["value"]) or 22.0
         n = int(round(secs * FPS))
         ff = subprocess.Popen([shutil.which("ffmpeg"), "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
                                "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "17",
@@ -566,14 +577,17 @@ def _render_job(slug, port, cuts):
             import sc_dossier_audio
             for i, cut in enumerate(cuts):
                 job.update(cut=cut, step=f"{i + 1}/{len(cuts)}", stage="video")
+                page, size = "view", (1920, 1080)
                 if cut == "narrated":
                     nar = _read_json(os.path.join(d, "narration.json"))
                     cues = json.dumps(nar["cues"], separators=(",", ":"))
                     secs = float(nar["length"])
+                elif cut == "short":   # vertical 9:16 for Shorts / TikTok / Reels
+                    cues, secs, page, size = "", None, "short", (1080, 1920)
                 else:
                     cues, secs = "", SILENT_LEN
                 vid = os.path.join(out, f"{cut}_video.mp4")
-                _record(job, port, slug, vid, secs, cues)
+                _record(job, port, slug, vid, secs, cues, page, size)
                 job.update(stage="sound")
                 sc_dossier_audio.mix(d, cut)
                 for f in (vid, vid.replace(".mp4", ".events.json")):
@@ -598,11 +612,15 @@ def render(body, port):
         raise ValueError("Rendering needs " + ", ".join(missing) + " on this PC. The preview works without them.")
     if (JOBS.get(slug) or {}).get("running"):
         raise ValueError("already rendering")
-    cuts = ["silent"]
+    cuts = ["silent"] if body.get("silent", True) else []
     if body.get("narrated") and os.path.isfile(os.path.join(d, "narration.json")):
         cuts.append("narrated")
-    if body.get("only") in ("silent", "narrated") and body["only"] in cuts:
+    if body.get("short"):
+        cuts.append("short")
+    if body.get("only") in ("silent", "narrated", "short"):
         cuts = [body["only"]]
+    if not cuts:
+        raise ValueError("pick at least one cut")
     JOBS[slug] = {"running": True, "stage": "queued" if _RENDER_LOCK.locked() else "starting",
                   "started": time.time(), "cuts": cuts, "frame": 0, "frames": 0}
     threading.Thread(target=_render_job, args=(slug, port, cuts), daemon=True).start()
@@ -632,8 +650,9 @@ NO_PHOTO = b"""<svg xmlns="http://www.w3.org/2000/svg" width="380" height="458" 
 
 def get(path, query):
     """Returns (status, body bytes|str, content type, extra headers) or None if not ours."""
-    if path == "/dossier/view":
-        with open(os.path.join(assets_dir(), "dossier.html"), "rb") as f:
+    if path in ("/dossier/view", "/dossier/short"):
+        page = "short.html" if path.endswith("short") else "dossier.html"
+        with open(os.path.join(assets_dir(), page), "rb") as f:
             return 200, f.read(), CTYPES[".html"], None
     if path == "/dossier/fonts.css":
         with open(os.path.join(assets_dir(), "fonts.css"), "rb") as f:
@@ -780,7 +799,7 @@ function dsrEditor(c){
   const t=DSR.tools, can=t.browser&&t.ffmpeg&&t.numpy, j=c.job||{};
   const hs=(c.handles||[]).map(([h,n])=>`<option value="${dsrE(h)}"${h===c.handle?' selected':''}>${dsrE(h)} (${n})</option>`).join('');
   const vids=c.videos.map(v=>`<div style="margin-top:10px"><span class="dsr-lbl">${v.cut} cut · ${(v.size/1048576).toFixed(1)} MB · ${dsrE(v.when.replace('T',' '))}</span>
-      <video class="dsr-vid" controls preload="metadata" src="/dossier/files/${c.slug}/${v.file}?v=${encodeURIComponent(v.when)}"></video>
+      <video class="dsr-vid" style="${v.cut==='short'?'max-width:300px':''}" controls preload="metadata" src="/dossier/files/${c.slug}/${v.file}?v=${encodeURIComponent(v.when)}"></video>
       <div><a class="dsr-b" style="display:inline-block;margin-top:6px;text-decoration:none" href="/dossier/files/${c.slug}/${v.file}?dl=1">Download ${v.cut} MP4</a></div></div>`).join('');
   const busy=j.running, pct=j.frames?Math.round(100*j.frame/j.frames):0;
   const prog=busy?`<div class="dsr-note" id="dsrStage">${dsrStage(j)}</div><div class="dsr-bar"><i id="dsrBar" style="width:${pct}%"></i></div>`:
@@ -790,13 +809,16 @@ function dsrEditor(c){
       <div class="dsr-row" style="margin-top:10px">
         <button class="dsr-b" id="dsrPlay">▶ Play preview</button>
         <button class="dsr-b" id="dsrStill">Show finished frame</button>
+        <button class="dsr-b" id="dsrPlayShort">▶ Short (opens a tab)</button>
         <span class="dsr-note">The preview has no sound; the video does.</span></div>
       ${c.missing_pictures.length?`<p class="dsr-warn">No ship picture found for: ${dsrE(c.missing_pictures.join(', '))}.</p>`:''}
       <h4 style="margin:18px 0 6px">Video</h4>
       ${can?'':`<p class="dsr-warn">Rendering needs ${[!t.browser&&'Chrome, Chromium or Edge',!t.ffmpeg&&'ffmpeg',!t.numpy&&'numpy'].filter(Boolean).join(', ')} on this PC.</p>`}
       <div class="dsr-row">
-        <button class="dsr-b pri" id="dsrRender" ${can&&!busy?'':'disabled'}>${c.videos.length?'Render again':'Render video'} (about 4 min)</button>
-        ${c.has_narration?`<label class="dsr-note"><input type="checkbox" id="dsrNar" checked> narrated cut too (+6 min)</label>`:''}
+        <button class="dsr-b pri" id="dsrRender" ${can&&!busy?'':'disabled'}>${c.videos.length?'Render again':'Render video'}</button>
+        <label class="dsr-note"><input type="checkbox" id="dsrLong" checked> full cut (16:9)</label>
+        ${c.has_narration?`<label class="dsr-note"><input type="checkbox" id="dsrNar" checked> narrated cut</label>`:''}
+        <label class="dsr-note"><input type="checkbox" id="dsrShort" checked> short (9:16, 22 s)</label>
         ${busy?`<button class="dsr-b red" id="dsrCancel">Cancel</button>`:''}</div>
       <div style="margin-top:10px">${prog}</div>
       ${vids}
@@ -867,7 +889,9 @@ function dsrWire(){
   $('#dsrPhoto').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
     try{ dsrAfter(await dsrPost('/api/dossier/photo',{slug:c.slug,data:await dsrShrink(f)})); }catch(err){ alert(err.message); } };
   const rb=$('#dsrRender'); if(rb) rb.onclick=async()=>{ rb.disabled=true;
-    dsrAfter(await dsrPost('/api/dossier/render',{slug:c.slug,narrated:!!($('#dsrNar')&&$('#dsrNar').checked)})); };
+    dsrAfter(await dsrPost('/api/dossier/render',{slug:c.slug,silent:$('#dsrLong').checked,
+      narrated:!!($('#dsrNar')&&$('#dsrNar').checked),short:$('#dsrShort').checked})); };
+  $('#dsrPlayShort').onclick=()=>window.open(`/dossier/short?p=files/${c.slug}&play=1`,'_blank');
   const cb=$('#dsrCancel'); if(cb) cb.onclick=async()=>{ await dsrPost('/api/dossier/cancel',{slug:c.slug}); };
   $('#dsrDel').onclick=async()=>{ if(!confirm(`Delete the dossier for ${c.name_shown||c.handle}? Its videos go too.`)) return;
     DSR.sel=null; dsrAfter(await dsrPost('/api/dossier/delete',{slug:c.slug}),'Deleted.'); };

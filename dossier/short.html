@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>Personnel Dossier · Short</title>
+<link rel="stylesheet" href="fonts.css">
+<!-- Vertical (1080×1920) short cut of the dossier: same data.js and photo as dossier.html,
+     played as five quick scenes. render(t) draws any moment; EVENTS() lists sound cues. -->
+<style>
+:root{--c:#5fe3ff;--c2:#2aa6c9;--dim:#1d5a6e;--ink:#d8f6ff;--warn:#ffb347;--red:#ff5a4e;--ok:#9fffb0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+body{font-family:'Share Tech Mono',monospace;color:var(--ink)}
+#scr{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#0b2c40 0%,#04141f 55%,#01070c 100%)}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px);mix-blend-mode:multiply;z-index:50}
+.vig{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 260px 80px rgba(0,0,0,.85);z-index:51}
+.glow{text-shadow:0 0 10px rgba(95,227,255,.55)}
+.abs{position:absolute}
+.lbl{font-size:24px;letter-spacing:5px;color:var(--c2)}
+.box{position:absolute;border:1px solid rgba(95,227,255,.35);background:linear-gradient(180deg,rgba(20,70,95,.28),rgba(5,25,38,.35))}
+.box:before,.box:after{content:"";position:absolute;width:26px;height:26px;border:3px solid var(--c)}
+.box:before{left:-2px;top:-2px;border-right:0;border-bottom:0}
+.box:after{right:-2px;bottom:-2px;border-left:0;border-top:0}
+.bh{position:absolute;left:26px;top:16px;font-size:22px;letter-spacing:6px;color:var(--c)}
+.sc{position:absolute;inset:0}
+#top{left:50px;right:50px;top:50px;height:56px;border-bottom:1px solid rgba(95,227,255,.4);display:flex;justify-content:space-between;align-items:center;font-size:22px;letter-spacing:4px;color:var(--c)}
+#hdr{left:60px;top:128px;right:60px}
+#hdr .t{font-family:'Chakra Petch';font-weight:700;font-size:58px;letter-spacing:10px;color:var(--ink)}
+#hdr .s{font-size:22px;letter-spacing:5px;color:var(--warn);margin-top:4px}
+/* boot */
+#boot{left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:34px;line-height:58px;color:var(--c);text-align:center}
+#bar{width:760px;height:18px;border:2px solid var(--c);margin-top:26px;position:relative}
+#barf{position:absolute;left:3px;top:3px;bottom:3px;background:var(--c);box-shadow:0 0 14px var(--c)}
+/* scene 1: subject */
+#photo{left:150px;top:300px;width:780px;height:860px}
+#pimg{position:absolute;left:20px;top:20px;width:740px;height:780px;overflow:hidden;background:#021018}
+#pimg img{width:100%;height:100%;object-fit:cover;filter:saturate(.85) contrast(1.08)}
+#pscan{position:absolute;left:0;right:0;height:6px;background:var(--c);box-shadow:0 0 24px 6px var(--c)}
+#pcap{position:absolute;left:20px;right:20px;bottom:14px;font-size:22px;letter-spacing:4px;color:var(--c);display:flex;justify-content:space-between}
+#name{left:0;right:0;top:1200px;text-align:center;font-family:'Chakra Petch';font-weight:700;font-size:124px;letter-spacing:8px;color:#fff;white-space:nowrap}
+#fields{left:90px;right:90px;top:1380px;height:330px}
+.f{position:absolute;width:450px}
+.f .val{display:block;font-family:'Chakra Petch';font-weight:600;font-size:38px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* scene 2: stats */
+#stats{left:60px;top:290px;width:960px;height:1110px}
+.st{position:absolute;width:420px;height:300px;border-top:1px solid rgba(95,227,255,.22)}
+.st .lbl{position:absolute;left:0;top:30px;font-size:26px;color:var(--c)}
+.st .num{position:absolute;left:0;top:80px;font-family:'Chakra Petch';font-weight:700;font-size:104px;line-height:120px;color:var(--ink);white-space:nowrap}
+.st .u{font-size:40px;color:var(--c2);margin-left:10px}
+/* scene 3: ships + activity */
+#ships{left:60px;top:290px;width:960px;height:700px}
+.sr{position:absolute;left:30px;right:150px;height:180px}
+.sr img{position:absolute;left:0;top:0;width:270px;height:140px;object-fit:cover;border:1px solid rgba(95,227,255,.35)}
+.sr .n{position:absolute;left:296px;top:4px;font-family:'Chakra Petch';font-weight:700;font-size:40px;white-space:nowrap}
+.sr .r{position:absolute;left:298px;top:60px;font-size:22px;letter-spacing:4px;color:var(--c2)}
+.sr .b{position:absolute;left:298px;top:110px;height:18px;background:linear-gradient(90deg,var(--c2),var(--c));box-shadow:0 0 12px rgba(95,227,255,.55)}
+.sr .h{position:absolute;right:0;top:96px;font-family:'Chakra Petch';font-size:38px;font-weight:600}
+#chart{left:60px;top:1030px;width:960px;height:640px}
+/* scene 4: notes + stamp */
+#mini{left:60px;top:290px;width:300px;height:360px}
+#mini img{position:absolute;left:12px;top:12px;width:276px;height:336px;object-fit:cover;filter:saturate(.85) contrast(1.08)}
+#mname{left:390px;top:300px;right:60px;font-family:'Chakra Petch';font-weight:700;font-size:76px;letter-spacing:4px;color:#fff;white-space:nowrap}
+#mfile{left:394px;top:400px;font-size:24px;letter-spacing:4px;color:var(--warn)}
+#mrole{left:394px;top:470px;right:60px;font-size:30px;line-height:44px;color:var(--ink)}
+#notesb{left:60px;top:700px;width:960px;height:410px}
+#notes{left:30px;top:80px;right:30px;font-size:25px;line-height:72px;color:var(--ink);white-space:pre}
+#stamp{left:90px;top:1210px;width:900px;padding:26px 0;text-align:center;border:8px solid var(--red);color:var(--red);font-family:'Chakra Petch';font-weight:700;font-size:78px;letter-spacing:8px;transform-origin:center;text-shadow:0 0 18px rgba(255,90,78,.6);box-shadow:0 0 40px rgba(255,90,78,.35),inset 0 0 30px rgba(255,90,78,.2);background:rgba(40,0,0,.25)}
+/* scene 5: end card */
+#end{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#e1{font-family:'Chakra Petch';font-weight:700;font-size:92px;letter-spacing:6px;line-height:110px;color:#fff}
+#e2{font-size:32px;letter-spacing:4px;color:var(--c);margin-top:40px;line-height:50px}
+#e3{margin-top:90px;padding:26px 50px;border:3px solid var(--c);font-family:'Chakra Petch';font-weight:700;font-size:48px;letter-spacing:6px;color:var(--c);box-shadow:0 0 30px rgba(95,227,255,.3)}
+#e4{margin-top:30px;font-size:26px;letter-spacing:3px;color:var(--c2)}
+#e5{position:absolute;bottom:70px;left:0;right:0;font-size:20px;letter-spacing:3px;color:var(--dim)}
+#foot{left:60px;right:60px;bottom:40px;font-size:18px;letter-spacing:3px;color:var(--dim);display:flex;justify-content:space-between}
+.cur{display:inline-block;width:.6em;background:var(--c);color:transparent}
+</style></head>
+<body>
+<div id="scr">
+  <div id="top" class="abs glow"><span>ASOP // FLEET TERMINAL</span><span id="clock"></span></div>
+  <div id="boot" class="abs glow"><div id="bootl"></div><div id="bar"><div id="barf"></div></div></div>
+  <div id="hdr" class="abs"><div class="t glow" id="hdrt"></div><div class="s" id="hdrs"></div></div>
+
+  <div id="s1" class="sc">
+    <div id="photo" class="box"><div id="pimg"><img id="pphoto"><div id="pscan"></div></div>
+      <div id="pcap"><span>SUBJECT IMAGE</span><span id="pc2"></span></div></div>
+    <div id="name" class="abs glow"></div>
+    <div id="fields" class="abs"></div>
+  </div>
+  <div id="s2" class="sc"><div id="stats" class="box"><div class="bh">SERVICE RECORD</div></div></div>
+  <div id="s3" class="sc">
+    <div id="ships" class="box"><div class="bh">PRIMARY VESSELS · HOURS ABOARD</div></div>
+    <div id="chart" class="box"><div class="bh" id="chh">ACTIVITY · HOURS PER WEEK</div>
+      <svg id="svg" width="960" height="640" style="position:absolute;left:0;top:0"></svg></div>
+  </div>
+  <div id="s4" class="sc">
+    <div id="mini" class="box"><img id="mphoto"></div>
+    <div id="mname" class="abs glow"></div><div id="mfile" class="abs"></div><div id="mrole" class="abs"></div>
+    <div id="notesb" class="box"><div class="bh" style="color:var(--warn)">ANALYST NOTES</div><div id="notes" class="abs"></div></div>
+    <div id="stamp" class="abs">CLEARED FOR DUTY</div>
+  </div>
+  <div id="s5" class="sc"><div id="end" class="abs" style="inset:0">
+    <div id="e1" class="glow">YOUR CAREER.<br>DECLASSIFIED.</div>
+    <div id="e2">Built from your own Star Citizen logs:<br>hours, ships, contracts, cargo.</div>
+    <div id="e3" class="glow">CSR · DOSSIER</div>
+    <div id="e4"></div>
+    <div id="e5">FAN-MADE · NOT AFFILIATED WITH CIG / RSI</div>
+  </div></div>
+
+  <div id="foot" class="abs"><span id="footl"></span><span id="footr"></span></div>
+  <div class="scan"></div><div class="vig"></div>
+</div>
+<script>const P=(new URLSearchParams(location.search).get('p')||'files/none').replace(/\/?$/,'/');document.write('<script src="'+P+'data.js"><\/script>')</script>
+<script>
+const Q=new URLSearchParams(location.search);
+const D=window.DOSSIER_DATA;
+// scene start times (s). LEN = full length.
+const T={boot:0, s1:1.0, s2:5.8, s3:10.4, s4:14.8, stamp:17.4, s5:18.6, end:21.6};
+window.LEN=T.end;
+const SCD=iso=>{const [y,m,d]=iso.split('-');return `${+y+930}.${m}.${d}`};
+const EV=[];
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>{x=cl(x);return 1-Math.pow(1-x,3)};
+const pr=(t,t0,d)=>cl((t-t0)/d);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const $=id=>document.getElementById(id);
+function type(s,t,t0,cps=38,kind='type'){EV.push([t0,kind,s.length/cps]);const n=Math.floor(cl((t-t0)*cps,0,s.length));return s.slice(0,n)}
+function cursor(t,on){return on&&(Math.floor(t*3)%2==0)?'<span class="cur">_</span>':''}
+const F=Object.fromEntries(D.fields);
+
+// ---------- static build ----------
+$('pphoto').src=P+'photo.jpg'; $('mphoto').src=P+'photo.jpg';
+$('footl').textContent=`LOGS ${SCD(D.first)} – ${SCD(D.last)}`; $('footr').textContent=`${D.org} · INTERNAL`;
+$('e4').textContent=(Q.get('end')||'Free tool for your org. Ask for the link.').toUpperCase();
+const FL=[['FAVORED SHIP',F['FAVORED SHIP']],['AFFILIATION',F['AFFILIATION']],['FREQUENT PORT',F['FREQUENT PORT']],['FIRST RECORD',F['FIRST RECORD']]];
+FL.forEach((f,i)=>{const d=document.createElement('div');d.className='f';d.id='f'+i;d.style.left=((i%2)*470)+'px';d.style.top=(Math.floor(i/2)*150)+'px';$('fields').appendChild(d)});
+D.stats.forEach((s,i)=>{const d=document.createElement('div');d.className='st';d.style.left=(40+(i%2)*460)+'px';d.style.top=(90+Math.floor(i/2)*330)+'px';
+  d.innerHTML=`<span class="lbl">${s[0]}</span><span class="num"><span id="sv${i}">0</span>${s[2]?`<span class="u">${s[2]}</span>`:''}</span>`;$('stats').appendChild(d)});
+const SH=D.ships.slice(0,3);const MAXH=Math.max(SH[0][1][1],0.1);
+SH.forEach((s,i)=>{const d=document.createElement('div');d.className='sr';d.id='sr'+i;d.style.top=(90+i*200)+'px';
+  d.innerHTML=`${s[2]?`<img src="${P+s[2]}">`:'<img>'}<div class="n">${s[0].toUpperCase()}</div><div class="r">${s[1][0].toUpperCase()}</div><div class="b" id="sb${i}"></div><div class="h" id="sh${i}"></div>`;
+  $('ships').appendChild(d)});
+// chart
+const W=D.weeks,CX=80,CY=90,CW=830,CH=460,MX=Math.max(20,Math.ceil(Math.max(...W)/20)*20);
+const px=i=>CX+i*CW/(W.length-1),py=v=>CY+CH-v/MX*CH;
+let grid='';for(let g=0;g<=MX;g+=MX/4){grid+=`<line x1="${CX}" x2="${CX+CW}" y1="${py(g)}" y2="${py(g)}" stroke="rgba(95,227,255,.12)"/><text x="${CX-12}" y="${py(g)+7}" fill="#2aa6c9" font-size="20" text-anchor="end" font-family="Share Tech Mono">${g}</text>`}
+const pts=W.map((v,i)=>px(i).toFixed(1)+','+py(v).toFixed(1)).join(' ');
+const MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+let mlab='';const STEP=D.step||7;const d0=new Date(D.first+'T00:00:00');const LSTEP=Math.max(1,Math.round(W.length/5));
+for(let i=0;i<W.length;i+=LSTEP){const d=new Date(d0.getTime()+i*STEP*864e5);mlab+=`<text x="${px(i)}" y="${CY+CH+38}" fill="#2aa6c9" font-size="20" text-anchor="middle" font-family="Share Tech Mono">${STEP<7?d.getDate()+' ':''}${MONTHS[d.getMonth()]}</text>`}
+if(STEP<7)$('chh').textContent='ACTIVITY · HOURS PER DAY';
+$('svg').innerHTML=grid+mlab+`<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(95,227,255,.4)"/><stop offset="1" stop-color="rgba(95,227,255,0)"/></linearGradient><clipPath id="clip"><rect id="crect" x="0" y="0" width="0" height="640"/></clipPath></defs><polygon id="cfill" points="${CX},${CY+CH} ${pts} ${CX+CW},${CY+CH}" fill="url(#gr)" clip-path="url(#clip)"/><polyline id="cline" points="${pts}" fill="none" stroke="#5fe3ff" stroke-width="4" clip-path="url(#clip)" style="filter:drop-shadow(0 0 6px #5fe3ff)"/><circle id="cdot" r="8" fill="#fff"/>`;
+// notes: the role line goes up top, the rest below (short format: at most 4)
+const NOTES=D.notes.slice(0,5);
+const ROLE=(D.notes[0]||'').replace(/^>\s*PRIMARY ROLE\s*\.+\s*/,'');
+
+// a scene's visibility: fade/slide in at a, out at b, with a short flicker on entry
+function scene(id,t,a,b,slide=true){
+  const i=pr(t,a,0.3), o=b==null?0:pr(t,b-0.25,0.25), v=Math.min(i,1-o), e=$(id);
+  let op=v; if(t>a&&t<a+0.3) op*=((Math.floor(t*40)%3)?1:0.45);
+  e.style.opacity=op; e.style.visibility=op>0.001?'visible':'hidden';
+  if(slide) e.style.transform=`translateY(${(1-ease(i))*40-ease(o)*30}px)`;
+  EV.push([a,'box']);
+  return v;
+}
+
+// ---------- render(t) ----------
+function render(t){
+  EV.length=0;
+  const s=7+Math.floor(t);$('clock').textContent=`${SCD(D.last)} · 21:04:${String(s%60).padStart(2,'0')}`;
+  // boot (fast)
+  const B=['QUERY: PERSONNEL // '+D.handle.toUpperCase()];
+  let bl='';if(t>=0.05)bl+=type(B[0],t,0.05,60);
+  const bp=ease(pr(t,0.35,0.45));$('barf').style.width=(bp*750)+'px';EV.push([0.35,'sweep']);
+  if(bp>=1){bl+='<br><span style="color:var(--ok)">ACCESS GRANTED</span>';EV.push([0.8,'grant'])}
+  $('bootl').innerHTML=bl;$('boot').style.opacity=1-pr(t,T.s1-0.15,0.2);
+  // header persists from s1 to s5
+  const hv=pr(t,T.s1,0.3)*(1-pr(t,T.s5-0.2,0.2));$('hdr').style.opacity=hv;
+  $('hdrt').textContent=type('PERSONNEL DOSSIER',t,T.s1,34);
+  $('hdrs').textContent=t>T.s1+0.4?type('FILE '+D.file+' · FLEET EYES ONLY',t,T.s1+0.4,60):'';
+  // scene 1: subject
+  scene('s1',t,T.s1,T.s2);
+  const ps=pr(t,T.s1+0.1,1.4);
+  $('pphoto').style.clipPath=`inset(0 0 ${(1-ps)*100}% 0)`;
+  $('pscan').style.top=(ps*780-3)+'px';$('pscan').style.opacity=ps>0&&ps<1?1:0;
+  EV.push([T.s1+0.1,'scan',1.4]);
+  $('pphoto').style.transform=`scale(${1.03+0.05*cl((t-T.s1)/5)})`;
+  $('pc2').innerHTML=t>T.s1+1.6?`<span style="color:var(--ok)">${type('ID VERIFIED',t,T.s1+1.6,24,'ok')}</span>`:'';
+  $('name').innerHTML=type(D.name,t,T.s1+0.9,12,'big')+cursor(t,t<T.s1+2.4);
+  FL.forEach((f,i)=>{const t0=T.s1+2.1+i*0.3;$('f'+i).innerHTML=t>=t0?`<span class="lbl">${f[0]}</span><span class="val">${type(String(f[1]),t,t0,44)}</span>`:''});
+  // scene 2: stats count up
+  scene('s2',t,T.s2,T.s3);
+  D.stats.forEach((st,i)=>{const t0=T.s2+0.3+i*0.42;const p=ease(pr(t,t0,1.5));$('sv'+i).textContent=fmt(st[1]*p);if(t>=t0)EV.push([t0,'count',1.5])});
+  // scene 3: ships + chart
+  scene('s3',t,T.s3,T.s4);
+  SH.forEach((sh,i)=>{const t0=T.s3+0.3+i*0.45;const p=ease(pr(t,t0,1.0));$('sr'+i).style.opacity=pr(t,t0-0.15,0.25);
+    $('sb'+i).style.width=(p*sh[1][1]/MAXH*330)+'px';$('sh'+i).textContent=(sh[1][1]<10?(sh[1][1]*p).toFixed(1):fmt(sh[1][1]*p))+' H';EV.push([t0,'row'])});
+  const cp=ease(pr(t,T.s3+1.2,2.4));$('crect').setAttribute('width',CX+cp*CW);
+  const wi=cl(Math.round(cp*(W.length-1)),0,W.length-1);$('cdot').setAttribute('cx',px(wi));$('cdot').setAttribute('cy',py(W[wi]));
+  $('cdot').style.opacity=cp>0?1:0;EV.push([T.s3+1.2,'draw',2.4]);
+  // scene 4: notes + stamp
+  scene('s4',t,T.s4,T.s5);
+  $('mname').innerHTML=type(D.name,t,T.s4+0.2,20,'big');
+  $('mfile').textContent=t>T.s4+0.5?type('FILE '+D.file,t,T.s4+0.5,50):'';
+  $('mrole').textContent=t>T.s4+0.8?type(ROLE,t,T.s4+0.8,40):'';
+  let nt='';NOTES.slice(1).forEach((l,i)=>{const t0=T.s4+0.9+i*0.5;if(t>=t0)nt+=type(l,t,t0,80)+'\n'});$('notes').textContent=nt;
+  const sp=pr(t,T.stamp,0.3);const st=$('stamp');
+  st.style.opacity=sp>0?1:0;st.style.transform=`rotate(-7deg) scale(${2.6-1.6*ease(sp)})`;EV.push([T.stamp+0.25,'stamp']);
+  // scene 5: end card
+  scene('s5',t,T.s5,null,false);
+  $('e3').style.transform=`scale(${0.9+0.1*ease(pr(t,T.s5+0.5,0.5))})`;$('e3').style.opacity=pr(t,T.s5+0.5,0.3);
+  $('e4').style.opacity=pr(t,T.s5+1.0,0.4);if(t>=T.s5+0.5)EV.push([T.s5+0.5,'grant']);
+  $('scr').style.opacity=1-pr(t,T.end-0.6,0.6);
+}
+window.render=render;window.EVENTS=()=>{render(999);return EV.slice()};
+if(Q.get('play')){
+  const t0=performance.now();
+  const tick=()=>{const t=(performance.now()-t0)/1000;render(Math.min(t,T.end));if(t<T.end)requestAnimationFrame(tick);else parent.postMessage({dossier:'ended'},'*')};
+  document.fonts.ready.then(()=>requestAnimationFrame(tick));
+}else render(+(Q.get('t')||8));
+</script>
+</body></html>

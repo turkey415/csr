@@ -52,9 +52,19 @@ def mix(PROF, cut):
            + np.sin(2 * np.pi * 110.3 * t_all) * 0.12 * lfo + np.sin(2 * np.pi * 164.8 * t_all) * 0.05 * (1 - lfo))
     hiss = np.convolve(rng.standard_normal(n), np.ones(24) / 24, mode='same') * 0.05
     fade = np.clip(t_all / 2.5, 0, 1) * np.clip((dur - 0.3 - t_all) / 2.0, 0, 1)
-    bedg = 0.10 if cut == 'narrated' else 0.14
+    bedg = 0.10 if cut == 'narrated' else (0.11 if cut == 'short' else 0.14)
     L += (bed + hiss) * fade * bedg
     R += (bed * 0.97 + np.roll(hiss, 900)) * fade * bedg
+
+    # --- short cut: a pulse under the scenes (120 bpm kick + off-beat tick) ---
+    if cut == 'short':
+        kt = np.arange(int(.35 * SR)) / SR
+        kick = np.sin(2 * np.pi * (52 * np.exp(-kt * 9) + 38) * kt) * np.exp(-kt * 9)
+        t = 1.0
+        while t < dur - 1.2:
+            add(kick, t, 0.55)
+            add(click(7000 + 500 * rng.random(), .02), t + 0.25, 0.05)
+            t += 0.5
 
     # --- UI events from the page ---
     ev = json.load(open(os.path.join(PROF, 'out', f'{cut}_video.events.json')))
