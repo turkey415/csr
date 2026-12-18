@@ -11,9 +11,24 @@ import shutil
 DIR = "raw_logs"
 
 
+ROOT = None   # the StarCitizen folder CSR is set to watch (sc_stats sets it); only its channels are archived
+
+
+def _inside(path, root):
+    try:
+        path, root = os.path.realpath(path), os.path.realpath(root)
+        return os.path.commonpath([path, root]) == root
+    except (OSError, ValueError):
+        return False
+
+
 def merge(channel_folder, files, app_dir):
     """Copy new or grown logbackups files into the raw archive and return the scan list:
-    the original files plus archived ones the game has since deleted."""
+    the original files plus archived ones the game has since deleted.
+    Only for the watched install: an imported folder (another PC) or any other folder
+    named LIVE must not pick up, or add to, this PC's archive."""
+    if not ROOT or not _inside(channel_folder, ROOT):
+        return files
     dest = os.path.join(app_dir, DIR, os.path.basename(os.path.normpath(channel_folder)).upper() or "LIVE")
     try:
         os.makedirs(dest, exist_ok=True)

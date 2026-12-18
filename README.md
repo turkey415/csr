@@ -7,7 +7,13 @@ broken down by patch and by account.
 
 Pure Python **standard library** (no pip installs to run from source).
 
-**Patch coverage — tested on 4.1 → 4.10** (October 2026). CSR reads the version out of each
+**New in 2.0 (beta): the Kestrel K-7 Flight Slate.** CSR records the game's own
+telemetry and shows it live on a tablet or phone beside your keyboard: speed, fuel,
+weapons, shields and hull in your seat, vitals and loadout on foot, contracts and
+notices from the log. Click **Kestrel K-7** at the top of the sidebar and scan the QR
+code. See [Telemetry](#telemetry).
+
+**Patch coverage — tested on 4.1 → 4.10.3** (November 2026). CSR reads the version out of each
 log rather than working from a fixed list, so **older patches will often work too**, and
 newer ones should. Neither is tested: Star Citizen changes its log format between
 builds, so expect gaps or misparsed figures outside that range — and please
@@ -36,10 +42,12 @@ bugs. Each crash row says what you were doing, where, and how long you'd been in
 Repeats of the same bug fold into one *crash loop* row. Also **returns to the main
 menu mid-session** — the "it booted me for no reason" moment, which Star Citizen records
 as *you* asking to disconnect, and which nothing else counts. Since the 2026 builds a
-deliberate *Exit to menu* leaves the same trace, so CSR counts both and says so. And the
-servers you joined: region, distinct servers, and hops between them.
+deliberate *Exit to menu* leaves the same trace, so CSR counts both and says so. Then the
+servers you joined: region, distinct servers, and hops between them. And your **home
+inventory**: how full it is against its 5,000 SCU cap, sorts that fail, and inventory
+requests that grow past what the game will send.
 
-![Stability — crash analysis and returns to the main menu](docs/img/stability.png)
+![Stability — crash analysis, returns to the main menu and the home inventory check](docs/img/stability.png)
 
 ### Your Machine
 
@@ -63,11 +71,13 @@ first.
 
 ## Get started
 
-Pick whichever fits you:
+Pick whichever fits you. To record the game's live telemetry, see
+[Telemetry](#telemetry) below.
 
 ### 1. The app (recommended — no Python needed)
-**Extract the zip**, then double-click **`CSR.exe`**. A console window opens and
-your browser loads the dashboard at `http://127.0.0.1:7878`.
+**Extract the zip**, then double-click **`CSR.exe`**. Your browser loads the dashboard at
+`http://127.0.0.1:7878`, and CSR's icon appears in the notification area by the clock
+(behind the ^ arrow if Windows hides it).
 
 - **First run:** CSR tries to auto-detect your install. If it can't, it pops up a
   folder picker — choose your **`StarCitizen`** folder (the one that *contains*
@@ -77,11 +87,12 @@ your browser loads the dashboard at `http://127.0.0.1:7878`.
 - **Refresh:** the **⟳** button (top-right of the page) re-scans your logs. It only
   re-reads files that changed, so it takes about a second; **Full re-scan** is there
   for after a CSR update.
-- **Everything is driven from the page.** The console window hides itself once CSR is
-  ready — the **status light** at the top-right shows whether CSR is running, and lets
-  you shut it down, restart it, or bring the console back. (Start it with `--console`
-  if you'd rather keep the window.) A page can't *start* CSR, so if the light is grey,
-  run `CSR.exe` again.
+- **CSR lives in the tray.** No console window. Click the icon to open the dashboard.
+  Right-click it for Refresh logs, **Start with Windows**, Open log, Open data folder and
+  Quit. Crashes and disconnects pop up as Windows notifications while you play. The
+  **status light** at the top-right of the page restarts or shuts CSR down too. Starting
+  `CSR.exe` again while it runs just opens the dashboard. Its output goes to
+  `CSR-data\csr.log`. Start it with `--console` to see it in a window instead.
 - **Self-contained / portable:** CSR keeps its config, generated page and cached
   art in a **`CSR-data` folder right next to the exe** — delete that folder to wipe
   everything, or run the whole thing from a USB stick with no trace left on your
@@ -97,9 +108,12 @@ your browser loads the dashboard at `http://127.0.0.1:7878`.
 
 ### Updating from an earlier version
 
+CSR tells you when a new version is out: a card at the bottom of the sidebar, or a dot on
+the status light on narrow screens. Newer betas show as a separate card you can hide.
+
 CSR is portable, so updating is just **replace the exe**:
 
-1. Close CSR — use **Shut down** in the status light, or Ctrl+C in its console.
+1. Close CSR — **Quit CSR** from the tray icon, or **Shut down** in the status light.
 2. Extract the new `CSR.exe` **over the old one**, in the same folder.
 3. Start it. That's it — your settings, cached artwork and career history live in
    the `CSR-data` folder beside the exe and are picked up automatically.
@@ -108,13 +122,13 @@ CSR is portable, so updating is just **replace the exe**:
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **💾 Backup & transfer → Export**.
 
-What happens on your first run of v1.8.0, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.2, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|
 | **v1.0.0** | v1.0.0 kept no archive, so your history is rebuilt from whatever logs you still have. If your saved folder was `…\StarCitizen\LIVE`, CSR now finds `PTU` and `TECH-PREVIEW` beside it on its own — **no need to re-pick a folder** — and a **Channel** dropdown appears if it finds any. |
-| **v1.1.0 – v1.7.0** | Your archive carries over untouched. |
-| **any** | The first scan re-reads **every** log (a minute or so). This is deliberate: each release fixes parsing bugs or extracts new data, so nothing older is trusted. It happens once — after that CSR starts, and refreshes, in about a second. |
+| **v1.1.0 – v2.0.0-beta** | Your archive carries over untouched. |
+| **Any earlier version** | The first scan re-reads **every** log (a minute or so). This is deliberate: each release fixes parsing bugs or extracts new data, so nothing older is trusted. It happens once — after that CSR starts, and refreshes, in about a second. |
 
 Coming from **v1.2.0** specifically, the first run also *moves* some existing numbers,
 because v1.3.0 converts session times from the log's UTC stamps to your own clock: the
@@ -142,25 +156,29 @@ Same experience as the exe (folder picker, Refresh button), but needs Python 3.9
 python sc_stats.py --open       # writes + opens CSR.html, then exits
 python sc_stats.py --live "D:\...\StarCitizen\LIVE"   # point at a specific LIVE folder
 ```
-Produces a **single self-contained `CSR.html`** you can open any time or
-share. (No server, so no in-page Refresh button — re-run to update.)
+Produces a **single `CSR.html`** you can open any time or
+share. Ship and item pictures load from RSI, starcitizen.tools and xparrow-lite when you view it. (No server, so no in-page Refresh button — re-run to update.)
 
 ---
 
 ## What's in the dashboard
 
-A left sidebar of sections; a top bar with an **account** dropdown, a **patch**
-dropdown (*Career*, then every patch found in your logs), a light/dark toggle, and
-Refresh. Every section
-is scoped by account × patch. On **Overview**, click any bar in *Playtime by
-Patch* to filter to that patch (and *↩ View career* to reset).
+A left sidebar of pages; a top bar with an **account** dropdown, a **scope** dropdown
+(*Since 4.8 wipe*, which CSR opens on, then *Career*, *Before 4.8 wipe* and every patch
+found in your logs), a light/dark toggle, and Refresh. Each page has a menu across the
+top: one tab per section, with its icon and headline number, and one section on screen
+at a time. The layout fits phones and tablets too. Everything is scoped by account ×
+scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that patch (and
+*↩ Since 4.8 wipe* to go back).
 
 - **Overview** — RSI profile, snapshot KPIs, click-to-filter playtime-by-patch,
   signature top-3 ships (by time aboard) & guns with artwork
 - **Flight & Travel** — where you've been (jurisdictions, landing-zone visits, hangars requested, jumps as crew and the pilots you flew under, time in a party, CrimeStat rises — from the HUD notices, 4.5+), *places visited* (every station, city, rest stop and outpost you landed or docked at, your home base, the 15 you visit most), *ships & hulls* (distinct ships, boardings, take-offs, time aboard ships, fleet
   size, most-flown by time aboard with seat time and first/last flown dates, hull-size mix, roles) and
   *travel & navigation* (quantum jumps, jumps per session/hour, systems visited)
-- **Combat** — *ship combat* (how you lost ships), *FPS combat* (loadout ranked by
+- **Combat** — *ship combat* (how you lost ships, and from 4.10.3 the ships you destroyed:
+  kills, crippled, other players' ships, kills per 10 hours, the ships you destroyed most,
+  and who destroyed yours), *FPS combat* (loadout ranked by
   how often each weapon was drawn, plus reloads and carry), *injuries & treatment*
   (what hurt you, med-bed surgeries, hospital vs ship medbay, time out of air and how
   often with no helmet on), *gear lost on death*
@@ -170,7 +188,7 @@ Patch* to filter to that patch (and *↩ View career* to reset).
   Commander toggle) — the only builds that still logged combat client-side
 - **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination
 - **Economy** — **real aUEC spent**, top items bought, what you buy, cargo & commodities
-- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; armour as sets (which one is a piece from complete), ship weapons as S1–S6 ladders, components as a type × size grid; and a **planner**: which missions drop a blueprint, what faction standing they need, and the reputation floor your completed contracts put you at
+- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; its own menu of pages: armour as sets (which one is a piece from complete), ship weapons as S1–S6 ladders, components as a type × size grid, every blueprint as a card, search and pins. Click any blueprint for the missions that drop it, the faction standing they need, and the reputation floor your completed contracts put you at
 - **Activity** — playtime by month, where your hours go (starting up, loading screens,
   main menu, aboard a ship, on foot), weekday×hour heatmap, session-length mix, streaks
 - **Your Machine** — the rig you played on (CPU, GPU + VRAM, memory, driver, renderer,
@@ -197,11 +215,14 @@ Patch* to filter to that patch (and *↩ View career* to reset).
   - How your sessions **ended**, per patch
   - **Servers** — your main region, joins by region, distinct servers joined, and server
     hops (a different server in the same session) per patch
+  - **Home inventory** — how full your home inventory is (used SCU against its cap, by
+    month), failed sorts, the largest inventory request against the 1 MB the game will
+    send, operations dropped over that limit, and reward items announced
 - **Live crash alerts** — while CSR is running it watches your log and pops an alert on
   the dashboard within seconds of a crash, a lost player or a genuine disconnect, saying what broke and
   whether it was your PC or CIG's servers. Routine disconnect chatter is filtered out.
   A **🔔 bell in the top bar** carries a badge and keeps every alert raised while the page
-  has been open; *Stability → Live monitoring* shows the watcher's status lights. CSR also checks whether
+  has been open; the line at the top of every *Stability* page shows the watcher's status lights. CSR also checks whether
   `StarCitizen.exe` is running, so it knows the difference between a log being written
   because you're playing and one being written as the game shuts down — it reads only the
   process *name*, the same thing Task Manager lists, and never opens a handle to the game
@@ -209,6 +230,32 @@ Patch* to filter to that patch (and *↩ View career* to reset).
 
 Stats the game stopped recording (or never did) show **N/A** rather than a
 misleading `0` — see the CHANGELOG for which, and why.
+
+### Telemetry
+
+CSR can record the telemetry stream the game serves on your own PC: wallet, flight,
+weapons, warnings, on-foot and seat state, survival. It adds stat cards to Economy,
+Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
+
+- **CSR records by default.** The game's own telemetry setting starts off.
+  The card's Turn on button adds it.
+- **Turn it on** in the Telemetry section of **💾 Backup & Transfer** (or **Telemetry
+  settings** in the Kestrel K-7 drawer). **Enable** adds
+  `grpc.client.server.enabled = true` to your channel's user.cfg and keeps a `.csr-bak`
+  backup. It takes effect on the next game launch.
+- **Disk use** per hour of play: Full 1.7 MB, Normal 0.4 MB, Light 0.1 MB. Keep
+  recordings forever, 1 year, 3 months or 1 month. **Space limit** caps the total at
+  1 GB by default, oldest deleted first. Career stats from deleted recordings stay.
+- **Kestrel K-7** is sized for a tablet and fine on a phone. **Open on this PC** in its
+  drawer shows it in a browser tab instead.
+  Seated: speed, fuel, G, IFCS and power, guns, countermeasures, warnings, shields and
+  hull (SC 5.0). On foot and EVA: vitals, injuries, suit, loadout, last ship. Contracts,
+  HUD notices, where you are and ships destroyed nearby come from Game.log. Keys show
+  state only. Nothing on the page sends input to the game.
+- **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
+  sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
+  Kestrel only and works on your LAN only.
+- **CSR must be open while you play.** Nothing is recorded while it's closed.
 
 ### Playing on more than one PC
 
@@ -233,12 +280,16 @@ so they land in the right career even if you dropped them in the wrong folder.
 Everything is real, from your logs. Backend class IDs become in-fiction names
 (`RSI_Zeus_ES` → **Zeus Mk II ES**, `klwe_rifle_energy_01` → **Klaus & Werner
 Gallant**); ship names/art come from the official **RSI Ship Matrix**, item names
-from the **SC-Wiki** item data. Artwork and fonts are embedded, so the page is a
-single self-contained file. Internet is used only on the run that builds the page.
+from the **SC-Wiki** item data. Fonts and maker logos are embedded. Ship, gun, item
+and place pictures load from RSI and starcitizen.tools as you scroll. Items the wiki has no
+picture of use an icon from [xparrow-lite](https://xparrow-lite.pages.dev), a Star Citizen
+fan site, loaded the same way and never stored. Offline, each picture slot shows its icon
+and everything else works.
 
-**What CSR can't show** — kills, K/D, accuracy, damage, and your aUEC *balance /
+**What CSR can't show** — on-foot kills, K/D, accuracy, damage, and your aUEC *balance /
 earnings*: Star Citizen stopped writing those to the client log in the 2026 builds
-(combat + wallet went server-side). aUEC **spend** *is* logged (per shop purchase),
+(combat + wallet went server-side). Ship kills came back in 4.10.3 and are counted from
+there. aUEC **spend** *is* logged (per shop purchase),
 so the Economy tab is real. "Favorite guns" is by **times drawn into your hand**,
 not shots fired. Frame rate **is** recorded, but as a **whole-session average**
 written when a level unloads — not a live counter, so a session that ran at 90 FPS in
@@ -278,11 +329,13 @@ drop a `csr.ico` next to `csr.spec` and rebuild.
 |------|---------|
 | `sc_stats.py` | ⭐ The whole app — log scan → aggregate → HTML/CSS/JS dashboard + `--serve` local app. |
 | `sc_names.py` | Name resolution & web fetch: ship matrix, item names, RSI profile/orgs, artwork + fonts → data URIs. |
+| `csr_tray.py` | The tray icon, its menu, Windows notifications and Start with Windows (plain Windows API, no extra packages). |
 | `csr.spec`, `build_exe.bat` | PyInstaller build for `dist/CSR.exe`. |
 | `Start CSR.bat` | Double-click launcher for the source app. |
 | `sc_*.json`, `sc_fonts_embed.css` | Cached game data / fonts (delete to refetch). |
 | `sc_analyzer.py` | **Deprecated** live death-tracker (kept for reference; not maintained). |
-| `make_release.py` | Assembles the download zip: the exe plus the docs as plain `.txt`. |
+| `make_release.py` | Assembles the download zip: the exe plus the docs as plain `.txt`, and prints the SHA-256 hashes with their VirusTotal links. |
+| `docs/RELEASING.md` | Release checklist: build, scan on VirusTotal, report false positives, publish. |
 | `tools/make_icon.py` | Draws the chevron mark → `csr.ico`. Developer tool, **not** part of the app: it's the one file needing a package (Pillow), and the generated `.ico` is committed so a clone builds without it. |
 | `tools/make_social.py`, `tools/shoot.py` | Developer tools: the GitHub social-preview card, and the README screenshots (headless Edge over DevTools, standard library only). |
 

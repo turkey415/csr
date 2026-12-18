@@ -5,6 +5,312 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [2.0.0-beta.2] — 2026-11-26
+
+### Added
+- **New version notice.** The sidebar shows when a new CSR release is out, and a newer
+  beta to try. The beta can be hidden. On narrow screens the status light gets a dot and
+  its menu lists them. CSR checks GitHub every 6 hours. `"check_updates": false` in
+  csr_config.json turns it off.
+- **Time on a server, next to playtime.** Playtime is how long the game ran, menus and
+  loading screens included. Overview and Activity now also show the hours spent on a
+  server, from joining one to the next return to the menu or quitting. Sessions whose
+  logs Star Citizen has deleted have no join data. The line says how much of your
+  playtime it covers when that's under 95%.
+
+### Changed
+- The first start after updating re-reads every log once (a minute or so) to work out
+  time on a server.
+
+## [2.0.0-beta] — 2026-11-25
+
+Telemetry and the Kestrel K-7 Flight Slate. Beta: telemetry is new and tested on
+LIVE 4.10 only.
+
+### Added
+- **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
+  Seated: speed, fuel, G, IFCS and power, weapons, countermeasures, warnings, shields and
+  hull. On foot and EVA: vitals, injuries, suit and loadout. Contracts, HUD notices, your
+  location and ships destroyed nearby from Game.log. Click **Kestrel K-7** at the top of
+  the sidebar for a QR code. **Open on this PC** shows it in a browser tab. The screen
+  stays on while Kestrel is open. The SCREEN key goes fullscreen.
+  - **Your ship's own keys:** quantum, gear, wings, VTOL, doors, locks, lights, ATC, hail,
+    eject per seat and self-destruct with the ship's timer. Keys show state only. Nothing
+    is sent to the game yet.
+  - **Missions:** objectives with their state, giver, standing, rep and blueprint chips,
+    and the objective's place pinned on the map. Abandoned, failed and completed
+    contracts leave the active list.
+  - **What you hold:** the item in each hand from Game.log, weapon draws included.
+  - **Last ship** survives page reloads and CSR restarts.
+  - **Notices** show once, then stay in the bell and on FEED. Party invites, friend
+    requests and shared contracts wait as cards until you answer in game.
+  - **On 4.10:** SCM and NAV come from the shield and quantum drive lights. Altitude
+    reads in metres. A gun that runs dry shows as charging. DEFENSE counts hits. Hull,
+    shields and QT fuel read "not sent" since 4.10 doesn't send them. In a seat, the
+    game reports the cabin, so that section says Cabin.
+- **Tablet & phone access.** Off by default. Turn it on from the Kestrel K-7 drawer or the
+  Telemetry settings for a QR code and a private link on port 7890-7899. Serves Kestrel
+  only, on your LAN only. Windows asks to allow CSR on the network the first time.
+- **Telemetry recording.** CSR records the game's own telemetry stream while you play:
+  wallet, flight, weapons, warnings, on-foot and seat state, survival. The game's
+  telemetry setting starts off. Click **Enable** in Backup & Transfer → Telemetry. It
+  adds `grpc.client.server.enabled = true` to your channel's user.cfg, with a `.csr-bak`
+  backup, and takes effect on the next game launch. CSR must be open while you play. One
+  CSR window records at a time.
+- **Career stats from telemetry.** Wallet on Economy. Flight records, How you fly and
+  Weapons on Flight & Travel. Warnings & countermeasures on Combat. On foot & in seat and
+  Survival on Activity. Cards show "From N of M sessions with telemetry".
+- **Detail and retention.** Full, Normal or Light (about 1.7, 0.4 and 0.1 MB per hour).
+  Keep recordings forever, 1 year, 3 months or 1 month. Pick which groups to record.
+- **Space limit.** Recordings stay under 1 GB by default (250 MB to 5 GB, or no limit).
+  Oldest go first. Career stats from them stay.
+- **CSR lives in the tray.** No console window. Its icon sits by the clock: click it for
+  the dashboard, right-click for Refresh logs, Start with Windows, Open log, Open data
+  folder and Quit. Crashes and disconnects show as Windows notifications.
+- **Start with Windows**, from the tray menu or the status light. CSR starts in the tray
+  at sign-in without opening a browser tab.
+- Starting CSR while it's already running opens the running one's dashboard.
+- **Pictures for 116 more blueprints**: ship components, guns, armour and flight suits.
+  Where the wiki has no picture, CSR loads one from [xparrow-lite](https://xparrow-lite.pages.dev),
+  a Star Citizen fan site, while you view the page. Nothing of theirs is stored.
+
+### Changed
+- **Top bar menus.** Backup & Transfer, Refresh Data, Alerts and the status menu have
+  a cleaner layout, larger text and shorter wording. Alerts and status open as a sheet on
+  narrow windows.
+- **Config saves are atomic.** CSR never overwrites a csr_config.json it can't read.
+- **CSR refuses requests from other websites.** Origin and Host are checked.
+- CSR's output goes to `CSR-data\csr.log`, the run before kept as `csr.log.1`. Open it
+  from the tray or the status light. `--console` shows it in a window instead.
+- CSR keeps running with no dashboard open. It used to quit after 15 minutes.
+- `CSR.exe` carries its name, version and publisher in Windows file details
+  (right-click → Properties → Details). Antivirus tools trust an exe with details more.
+
+### Fixed
+- Telemetry settings say when a game build starts no telemetry service. 5.0 PTU (build
+  13273298) reads the setting but starts none.
+- Refresh Data cards were titled Export backup and Import / merge.
+- The alert bell's link to a crash opens Stability's Crashes page again.
+- Tech Preview places showed their raw code, like "cluster ht a agriculture l 002 (Green
+  Dale)". They now read Green Dale.
+
+## [1.11.0] — 2026-11-24
+
+### Added
+- **Since the 4.8 wipe, and before it.** Two new scopes next to Career and the patches.
+  CSR opens on **Since 4.8 wipe**. **Before 4.8 wipe** holds everything earlier. Patches
+  go by number, previews and unversioned builds by date. Players who started after the
+  wipe see Career only, since it's the same thing.
+  Playtime by Patch fades the patches outside the chosen side of the wipe.
+- **Every page has a menu across the top.** Each section of a page is a tab with its
+  icon, its name and its headline number. Only the open tab shows, so pages are a
+  fraction of the length. The menu sticks under the top bar and CSR remembers the open
+  tab per page. Flight & Travel, Combat, Legacy Combat, Missions, Economy, Activity and
+  Your Machine all use it. Missions is split into Outcomes, Contracts and Cargo Hauling,
+  Activity into Playtime and When You Play.
+- **Blueprints pages:** Overview, Find a Blueprint, Pinned, Collection, Standing, Your
+  Library and Unlock History. Collection has a chip per category (Armour, Ship
+  Components, Ship Weapons, FPS Weapons, Magazines & Gear) with your count, and Rows or
+  Cards.
+- **Stability pages:** Overview, Crashes, Back to Menu, Lost Player, Outcomes, Servers
+  and Inventory, each with its number on the tab. The Overview has the four headline numbers, your last crash, rough sessions by
+  patch and what has crashed you. Clicking a cause opens Crashes filtered to it.
+- **Live monitoring is one line** at the top of every Stability page: game state and
+  each channel's idle time.
+- **Every blueprint has a row.** Each collection page lists its blueprints as rows, a
+  square per blueprint.
+  - **Ship components**: a row per type and size, a column per class (Military,
+    Civilian, Industrial, Stealth, Competition), the grade on each square.
+  - **FPS weapons**: a row per gun, the base gun first, then its variants.
+  - **Magazines & gear**: magazines and mining lasers by maker, clothing and decor.
+  - **Armour** adds the pieces outside a set. **Ship weapons** adds the one-size weapons.
+  - Hover a square for its name, class, grade and maker. Amber: received in the last
+    30 days. Started, Complete and Untouched tabs on every board.
+- **Cards view.** Each collection page switches between Rows and Cards: every blueprint
+  as a card with its picture, size, class, grade and maker. Owned or missing, search. A
+  missing card says how many missions drop it.
+- **Click any blueprint for its missions.** Every square, set piece, ladder dot, card,
+  search result and latest unlock opens a panel on the right: picture, owned or missing,
+  pin, the missions that drop it, the standing each needs, the drop chance and a wiki
+  link per mission. Esc closes it.
+  Missions are grouped by faction with your standing at the top of each group. Each
+  mission is one line with an Open or "rep to go" badge, and a second line with the
+  drop chance, rep, what it needs and how often you've done it.
+- **Find a blueprint.** A search at the top of Blueprints: name, maker, class or grade.
+  Each result says owned or missing and the next step: "open now" with the mission, or
+  how much rep you're short and with whom. The search box in the menu goes straight to it.
+- **Pinned blueprints.** Every blueprint has a ☆ Pin button. Pinned ones turn amber and
+  read ★ Pinned. **Pinned** in the top bar lists your pins from any page with each one's
+  next step, and counts the ones still to get. Click one for its missions. Pins are saved
+  in your browser, per account.
+- **Card pages.** Cards page through 48 at a time.
+- **Retired or unknown missions are folded** under a line you can open, below the
+  missions you can run.
+- **Blueprints with no known source are marked.** The catalogue lists every craftable
+  blueprint in the game files. 920 of 1,628 have no mission and aren't given by default.
+  Their squares are dashed, their cards say "no known source", and the totals split what
+  you're missing into "from missions" and "no known source". Some come from events: your
+  XenoThreat rewards did.
+
+### Changed
+- **Pins and your main account are saved in CSR's data folder** (`csr_prefs.json`),
+  not the browser. They survive a new browser, a different port and a reinstall, and
+  Backup & Transfer carries them. Import adds the backup's pins to yours and keeps your
+  main account. Whatever an older CSR saved in the browser moves over on first start.
+- Titles and menus are in title case. Small words (a, and, of, to, per, with…) stay
+  lowercase.
+- Page banners are shorter.
+- Phones and tablets: the top bar scrolls away and the page menu takes the top of the
+  screen. Menus that don't fit scroll sideways with a fade at the edge. Headline tiles
+  sit two to a row, and the banner shows figures only.
+- The top bar on a phone is two rows: page title with pins, alerts and status, then the
+  account picker with backup, refresh and theme. The scope line under it is one line.
+- **Crafting catalogue updated to 4.10.3**: 1,628 blueprints. The Skarnov rifle and its
+  battery and the Raider Camo Palatino pieces now match.
+
+### Fixed
+- **Grey's Market guns had no maker or logo.** The Killshot, Pulverizer, Ripper,
+  Tripledown and Boomtube carry no maker in the game data. They now show Grey's Market.
+  UltiFlex and Sakura Sun guns got their makers too, and Amon & Reese replaces the
+  wrong "Ammo Response".
+- Sakura Sun and Vanduul showed a photo where their logo should be.
+- The scope line at the top of each page had no space under it.
+- **Home inventory showed 1% after a session that loaded only part of it.** The game
+  logs your home inventory only when you move an item, and only what it has loaded by
+  then. A reading under half of the ones around it is now a partial load. The headline
+  uses the last full load and names a newer partial one under it. A **Partial loads**
+  tile counts them. The chart is one bar per session, partial loads in grey. Other
+  locations show their highest reading in the last week each was read.
+- Notes and callouts use the full width of their box.
+- Crash rows are one line. The stock "fault inside Star Citizen" sentence is gone from
+  each row. A sentence about that crash still shows after the place.
+- **Every web link opens in a new tab**, including any built without one.
+- **Stealth components showed as "Sth/2/A Umbra" under Other.** The game writes stealth
+  as "Sth". They now read Umbra, Shimmer and Veil, under ship components.
+
+## [1.10.0] — 2026-11-23
+
+### Added
+- **On this page** (sidebar). Tabs with three or more groups list them under the nav.
+  Click one to jump to it. The group you're reading lights up as you scroll. Hidden on
+  the icon sidebar and on short windows.
+- **Pictures on Flight & Travel, Combat, Missions, Economy and Blueprints.** Each page
+  opens on its #1: your most-flown ship, most-drawn gun, top hauling destination, biggest
+  ship purchase, closest armour set. In every ranked list of ships, guns, items and places
+  the top 3 are picture tiles and the rest have thumbnails. Ships come from RSI, the rest
+  from starcitizen.tools. Systems show their star or landmark (Nyx is the Glaciem Ring).
+  Stations of one design share a picture: gateways, People's Service Stations, Onyx
+  facilities, QV stations. Commodities show the cargo crate they ship in. Something with
+  no picture at all shows its list's icon in the same slot.
+- **Pictures load when you view the page**, from RSI and starcitizen.tools, as they scroll
+  into view. The scan downloads none. The page went from 20 MB to about 2 MB. Offline,
+  every picture slot shows its icon.
+
+### Changed
+- **HUD look.** Panels have bevelled corners and a cyan top edge, group titles sit on a
+  lit cyan rail, readouts are larger, and the top entry of every list is amber. In the
+  light theme the glows are off.
+- **Text is easier to read.** One type scale, nothing under 12 px except heatmap and
+  spec-sheet labels at 11 px. Sublines and notes are in the sans face, mono is for
+  numbers and labels. Notes wrap at about 80 characters on any window.
+- **Gun cards use the wiki's own data.** Type and ammo come from starcitizen.tools
+  (Arlington Rifle is a Rifle, Gallant is Energy (Laser)).
+- **Gun pictures show the gun.** Picked from the gun's wiki page: a flat lay or a plain
+  background first, never someone aiming or holding it, a roadmap teaser or a WIP
+  render. Update now picks again.
+- **Update now also pulls the item catalogue.** Names, gun types and images for items
+  added since the last release. Its date shows next to the other catalogues.
+
+### Fixed
+- **On a wide window the top bar and the cards didn't line up**, and everything past
+  about 1,500 px was empty. Both now use the full width with matching edges. Charts stop
+  growing taller at 460 px.
+- **On a short window the sidebar footer was cut off.** The sidebar now scrolls inside
+  itself when it doesn't fit.
+- **Switching tabs kept the scroll position.** Scroll to the bottom of Flight & Travel,
+  click Combat, and Combat opened at its bottom too. A tab picked from the sidebar now
+  opens at its top. Changing patch or account on the same tab still keeps your place.
+- **Ship and gun art never updated.** A refreshed catalogue pointed at new art, but CSR
+  kept the picture it had saved under that name. The Galaxy kept its pre-release render.
+  Art now re-downloads when its source changes.
+- **Item names.** Arlington is the Arlington Rifle. Ten items carry CIG typos in the
+  game data, fixed to their wiki names (an Antium helmet read "Antium Core Jet"). Items
+  the wiki no longer lists keep their last known name. Placeholder names are ignored.
+- **"Crafting catalogue offline" showed at every boot** when no catalogue was stale.
+- **Place names were CIG codenames.** "Castra jump point (Nyx)" is the Stanton Gateway,
+  "Kaboos" is the QV Logistics Station. The Stanton-side Nyx Gateway showed as the Magnus
+  Gateway. Its code is the old Magnus gate. Before 4.4 it still reads Magnus.
+- **Places now use the game's own names**, from its localisation and route log: Pyro
+  outposts (Jackson's Swap, Shepherd's Rest), Onyx facilities, People's Service Stations,
+  distribution centres, Lazarus transport hubs and aid shelters.
+
+
+## [1.9.3] — 2026-11-23
+
+### Fixed
+- **Magazines for new guns showed their code** (Combat, Economy). The Arlington's
+  magazine read *Hdgw Rifle Ballistic 01 Mag* in Gear lost on death. A magazine the
+  SC-Wiki item index doesn't list yet is now named after its gun: *Arlington Magazine*.
+- Named from their starcitizen.tools pages until the item index lists them: the
+  **Verdict LMG** (Kastak Arms) and the **Myers (4x Telescopic)** scope. Buying the
+  Arlington in a shop shows *Arlington* too.
+
+
+## [1.9.2] — 2026-11-23
+
+### Fixed
+- **Vanduul ships had broken names** (Combat). Blade, Glaive and Stinger showed as
+  *Blade PU AI VAN* or *Stinger AI Super Vandull*. NPC suffixes now come off from their
+  first PU or AI word, whatever the faction, so the boarding and QIG Cutlass variants
+  name cleanly too.
+- **Ramming an orbital security sentry counted as a ship kill.** The game logs sentries
+  with the same line as ships. Only classes with a ship maker's code count now.
+- **NPC 600i and Reliant kills were named as one variant** (*600i Touring*,
+  *Reliant Sen*). Those classes are the base hull. They show as *600i* and *Reliant*.
+
+### Changed
+- Parser **26**: the next refresh re-reads your archive once, about a minute.
+
+
+## [1.9.1] — 2026-11-15
+
+### Changed
+- **The full re-read after an update is about 20× faster.** Logs now parse in worker
+  processes, half your CPU threads up to 8. A log copied into another channel folder
+  (same name, size and date) is read once. The copy was already dropped as a duplicate,
+  now it isn't parsed first. On 3,790 logs (11.4 GB, 2,372 of them copies) the parse went
+  from 286 s to 14 s, same sessions. Quick refreshes don't change.
+
+
+## [1.9.0] — 2026-11-15
+
+### Added
+- **Ship kills** (Combat). 4.10.3 logs every ship destroyed again, with the killer's
+  name. CSR counts the ships you destroyed, the ones you only crippled, kills of other
+  players' ships and kills per 10 hours, with the reason split (combat, collision, self
+  destruct) and the ships you destroyed most. NPC crime ships are named as their base
+  hull: *Gladius*, *Vanguard Harbinger*, *Sabre Firebird*. Ships you lost list the latest
+  ten with the date and who did it. Logged from 4.10.3.
+- **Home inventory** (Stability). How full your home inventory is, from the capacity the
+  game reports when you drag an item: used SCU against the 5,000 SCU cap, by month.
+  Also failed sorts, the size of the largest inventory request against the 1 MB cap the
+  game sends, operations dropped over that cap, and reward items announced. Over 100% the
+  game counts the inventory as overloaded.
+- **Drake Marauder and Gatac Hyūn.** Both are flyable in 4.10.3 and missing from RSI's
+  Ship Matrix. CSR names them from the Star Citizen wiki until RSI lists them. Size and
+  artwork stay empty, no source gives them.
+
+### Fixed
+- **Shader-cache logs counted as sessions.** Since 5 Nov the launcher writes
+  `PSOCacheGen` logs into `logbackups`. CSR read each one as a 3-minute game session that
+  died. They're skipped now, and ones already in your archive drop out.
+- Ship names with accents match with or without them. *San'tok.yāi* resolves from its
+  class for the first time.
+
+### Changed
+- Parser **25**: the next refresh re-reads your archive once.
+
+
 ## [1.8.0] — 2026-10-30
 
 ### Added

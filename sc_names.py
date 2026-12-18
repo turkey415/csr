@@ -14,6 +14,7 @@ import datetime
 import json
 import os
 import re
+import unicodedata
 import ssl
 import urllib.parse
 import urllib.request
@@ -32,9 +33,32 @@ WEAPON_MAN = {
     "klwe": "Klaus & Werner", "behr": "Behring", "ksar": "Kastak Arms",
     "gemi": "Gemini", "apar": "Apocalypse Arms", "grin": "Greycat",
     "crlf": "CureLife", "volt": "Volt", "lbco": "Lightning Bolt Co.",
-    "gmni": "Gemini", "ndsl": "Klaus & Werner", "amrs": "Ammo Response",
-    "hdgw": "Hedeby Gunworks",
+    "gmni": "Gemini", "ndsl": "Klaus & Werner", "amrs": "Amon & Reese Co.",
+    "hdgw": "Hedeby Gunworks", "utfl": "UltiFlex", "sasu": "Sakura Sun", "vlk": "Behring",
+    "glsn": "Grey's Market",
 }
+# Grey's Market guns carry no maker in their class (none_...). Their wiki pages give the
+# maker code GLSN, which is Grey's Market. The Deadrig is listed as unknown everywhere.
+NONE_MAKER = {
+    "none_rifle_multi_01": "glsn",          # Killshot Rifle
+    "none_lmg_ballistic_01": "glsn",        # Pulverizer LMG
+    "none_smg_energy_01": "glsn",           # Ripper SMG
+    "none_pistol_ballistic_01": "glsn",     # Tripledown Pistol
+    "none_special_ballistic_01": "glsn",    # Boomtube Rocket Launcher
+}
+
+
+def weapon_maker_code(cls):
+    """The maker code of a weapon class ('behr', 'glsn'), '' when unknown."""
+    c = (cls or "").lower()
+    tok = c.split("_")[0]
+    if tok == "none":
+        for base, code in NONE_MAKER.items():
+            if c == base or c.startswith(base + "_"):
+                return code
+        return ""
+    return tok if tok in WEAPON_MAN else ""
+
 
 # Confirmed weapon/tool model names (base class -> model). Only entries we're
 # confident about; everything else uses the manufacturer + type fallback.
@@ -61,7 +85,10 @@ WEAPON_MODELS = {
     "grin_tractor_01": "Tractor Beam Attachment",
     "crlf_medgun_01": "MedGun (ParaMed)",
     "crlf_consumable_healing_01": "Hemozal Injector",
-    "hdgw_rifle_ballistic_01": "Arlington",   # Hedeby Gunworks lever-action rifle (4.10)
+    "hdgw_rifle_ballistic_01": "Arlington Rifle",   # Hedeby Gunworks lever-action rifle (4.10)
+    # not in the SC-Wiki item index yet, named from their starcitizen.tools pages
+    "hdgw_optics_tsco_x4_s2": "Myers (4x Telescopic)",   # Hedeby scope for the Arlington
+    "ksar_lmg_energy_01": "Verdict LMG",                 # Kastak Arms energy LMG
 }
 
 # Type words used to build a readable fallback ("<Man> Ballistic Sniper")
@@ -107,8 +134,35 @@ ITEMS = None
 
 
 def _skin_strip(name):
-    """Drop the quoted skin nickname: 'P8-AR "Blackguard" Rifle' -> 'P8-AR Rifle'."""
-    return re.sub(r"\s+", " ", re.sub(r'\s*"[^"]*"\s*', " ", name or "")).strip()
+    """Drop the quoted skin nickname: 'P8-AR "Blackguard" Rifle' -> 'P8-AR Rifle'.
+    Single quotes too (Deadrig 'Noxious' Shotgun), only as a whole word pair."""
+    name = re.sub(r'\s*"[^"]*"\s*', " ", name or "")
+    name = re.sub(r"(^|\s)'[^']+'(?=\s|$)", " ", name)
+    return re.sub(r"\s+", " ", name).strip()
+
+
+# The game's own item names (the API's "name" is its localisation string) with CIG's
+# typos fixed to the starcitizen.tools page. Applied over every load of the index.
+NAME_FIX = {
+    "qrt_specialist_heavy_helmet_01_01_12": "Antium Helmet Jet",          # game: "Antium Core Jet"
+    "qrt_specialist_heavy_arms_01_01_13": "Antium Arms Maroon",           # game: "Antium Helmet Jet"
+    "rrs_combat_heavy_backpack_04_02_01": "Morozov-CH Backpack Gold Horizon",
+    "fta_medium_helmet_01_01_13": "Ambrose Helmet Onyx",                  # game: "Strata …"
+    "fta_medium_helmet_01_01_15": "Ambrose Helmet Calico",
+    "fta_medium_helmet_01_01_18": "Ambrose Helmet Piston",
+    "vgl_armor_light_legs_01_01_15": "TrueDef-Pro Legs Tan/Silver",
+    "rsi_explorer_armor_light_helmet_01_01_01": "Venture Helmet",
+    "klwe_ubarrel_flsh_s1": "Brightspot Flashlight",                      # game: "… Purple"
+    "sasu_pistol_toy_01": "WowBlast Desperado Toy Pistol",                # base reads "… Red"
+}
+
+# personal_weapon.class from the API, in one spelling ("Electron" and "Energy (Electron)")
+_AMMO_FIX = {"Electron": "Energy (Electron)", "Laser": "Energy (Laser)", "Plasma": "Energy (Plasma)"}
+
+
+def _real_name(cn, name):
+    """False for the API's placeholder names: the class id itself, "@loc_key", PLACEHOLDER."""
+    return bool(name) and name.lower() != cn and not name.startswith("@")         and "placeholder" not in name.lower()
 
 
 def weapon_display(cls):
@@ -154,20 +208,36 @@ class ItemIndex:
     def __init__(self, cache=None):
         self.cache_path = cache or os.path.join(SCRIPT_DIR, "sc_item_names.json")
         self.idx = {}
+        self.guns = {}          # class -> [type, ammo class, image url] for personal weapons
+        self.imgs = {}          # class -> catalogue image url, every item that has one
+        self.meta = {}          # class -> [class, grade, maker] for ship, FPS and wearable items
+        self._by_name = None
+        self.fetched = None
         self.ok = False
 
-    def load(self, allow_fetch=True):
+    def load(self, allow_fetch=True, force=False):
         if os.path.isfile(self.cache_path):
             try:
-                self.idx = json.load(open(self.cache_path, encoding="utf-8"))
+                with open(self.cache_path, encoding="utf-8") as fh:
+                    raw = json.load(fh)
+                # {"fetched", "names", "guns", "imgs"} since 1.10; a bare name map before
+                if isinstance(raw, dict) and isinstance(raw.get("names"), dict):
+                    self.idx, self.guns, self.fetched = raw["names"], raw.get("guns") or {}, raw.get("fetched")
+                    self.imgs = raw.get("imgs") or {}
+                    self.meta = raw.get("meta") or {}
+                else:
+                    self.idx, self.guns, self.fetched = raw or {}, {}, None
             except Exception:
                 self.idx = {}
-        if not self.idx and allow_fetch:
+        if allow_fetch and (not self.idx or force):
             self._fetch()
         self.ok = bool(self.idx)
+        if self.ok:
+            self.idx.update(NAME_FIX)
         return self.ok
 
     def _fetch(self):
+        names, guns, pics, meta = {}, {}, {}, {}
         try:
             page, last = 1, 1
             while page <= last:
@@ -175,13 +245,60 @@ class ItemIndex:
                 d = json.loads(urllib.request.urlopen(req, timeout=40, context=_SSL).read())
                 for i in d.get("data", []):
                     cn = (i.get("class_name") or "").lower()
-                    if cn and cn not in self.idx:
-                        self.idx[cn] = i.get("name")
+                    if not cn or not _real_name(cn, i.get("name")):
+                        continue
+                    names.setdefault(cn, i.get("name"))
+                    imgs = [im.get("thumbnail_url") or im.get("original_url")
+                            for im in (i.get("images") or [])]
+                    imgs = [u for u in imgs if u]
+                    # a quoted skin name in the file ("Gallant "Conviction Camo"…") is a
+                    # skin's picture: the card shows the base gun
+                    img = next((u for u in imgs if "%22" not in u), imgs[0] if imgs else None)
+                    if img and (cn not in pics or "%22" in pics[cn]):
+                        pics[cn] = img
+                    # what the Blueprints board sorts components by: Military S2 grade A, Aegis
+                    if (i.get("classification") or "").startswith(("Ship.", "FPS.", "Char_")):
+                        mk = (i.get("manufacturer") or {}).get("name") or ""
+                        m = [i.get("class") or "", i.get("grade") or "", "" if mk.lower() == "unknown" else mk]
+                        if any(m):
+                            meta.setdefault(cn, m)
+                    pw = i.get("personal_weapon") or {}
+                    if pw.get("type"):
+                        had = (guns.get(cn) or [None, None, None])[2]
+                        if cn not in guns or not had or ("%22" in had and img and "%22" not in img):
+                            ammo = pw.get("class") or ""
+                            guns[cn] = [pw.get("type"), _AMMO_FIX.get(ammo, ammo), img or had]
                 last = d.get("meta", {}).get("last_page", 1)
                 page += 1
-            json.dump(self.idx, open(self.cache_path, "w", encoding="utf-8"))
         except Exception as e:
             print(f"[sc_names] item index fetch failed: {e}")
+            return
+        # items the API has dropped keep their last known name (old logs still carry them)
+        names = {**{k: v for k, v in self.idx.items() if _real_name(k, v)}, **names}
+        self.idx, self.guns, self.imgs, self.meta, self._by_name = names, guns, pics, meta, None
+        self.fetched = datetime.date.today().isoformat()
+        with open(self.cache_path, "w", encoding="utf-8") as fh:
+            json.dump({"fetched": self.fetched, "names": names, "guns": guns, "imgs": pics, "meta": meta}, fh)
+
+    def image_for(self, name):
+        """Catalogue image url for an item by the name CSR shows (skin names stripped),
+        else None. The base item's picture wins over a skin's."""
+        if self._by_name is None:
+            by = {}
+            for cn in sorted(self.imgs, key=len):          # base classes are the shortest
+                n = self.idx.get(cn)
+                if n:
+                    by.setdefault(n, cn)
+                    by.setdefault(_skin_strip(n), cn)
+            self._by_name = by
+        cn = self._by_name.get(name)
+        return self.imgs.get(cn) if cn else None
+
+    def gun(self, cls):
+        """[type, ammo class, image url] for a personal weapon, from its base class first
+        (a card groups every skin under the base gun), then its own, else None."""
+        c = (cls or "").lower()
+        return self.guns.get(strip_variant(c)) or self.guns.get(c)
 
     def resolve(self, base_key):
         if base_key in self.idx:
@@ -191,6 +308,96 @@ class ItemIndex:
         if variants:
             return _skin_strip(min(variants, key=len))
         return None
+
+
+class XparrowIcons:
+    """Which game classes have a picture on xparrow-lite.pages.dev (a Star Citizen fan
+    site): icons for ship components and ship guns, FPS weapons and attachments (two
+    lists they publish), and armour and clothing thumbnails (no list, found by asking
+    for each class CSR has no picture of). CSR keeps the class names only. The page
+    loads the picture from their site for an item CSR has no picture of."""
+
+    BASE = "https://xparrow-lite.pages.dev/"
+    LISTS = {"s": "icons/ship/index.json", "f": "icons/index.json"}
+
+    def __init__(self, cache=None):
+        self.cache_path = cache or os.path.join(SCRIPT_DIR, "sc_xparrow.json")
+        self.ver = {}                 # "s"/"f" -> their cache-busting version
+        self.ids = {}                 # lowercased class -> (kind, id as they spell it)
+        self.ok = False
+        self.fetched = None
+
+    def _apply(self, d):
+        self.ver = {k: str(d.get(k + "_v") or "") for k in self.LISTS}
+        self.ids = {}
+        for k in ("t", "f", "s"):     # icons win over thumbnails, ship over FPS
+            for i in d.get(k) or []:
+                self.ids[str(i).lower()] = (k, str(i))
+        self.thumbs = list(d.get("t") or [])
+        self.fetched = d.get("fetched")
+        self.ok = bool(self.ids)
+
+    def load(self, force=False):
+        if not force and os.path.isfile(self.cache_path):
+            try:
+                self._apply(json.load(open(self.cache_path, encoding="utf-8")))
+                if self.ok:
+                    return True
+            except Exception:
+                pass
+        try:
+            keep = list(getattr(self, "thumbs", []))
+            if not keep and os.path.isfile(self.cache_path):      # thumbnails found on earlier runs
+                try:
+                    keep = json.load(open(self.cache_path, encoding="utf-8")).get("t") or []
+                except Exception:
+                    keep = []
+            d = {"fetched": datetime.date.today().isoformat(), "t": keep}
+            for k, path in self.LISTS.items():
+                req = urllib.request.Request(self.BASE + path, headers=_UA)
+                j = json.loads(urllib.request.urlopen(req, timeout=20, context=_SSL).read())
+                ids = j.get("ids") or []
+                d[k] = sorted(ids.keys() if isinstance(ids, dict) else ids)
+                d[k + "_v"] = j.get("v") or ""
+            if d["s"] or d["f"]:
+                json.dump(d, open(self.cache_path, "w", encoding="utf-8"))
+                self._apply(d)
+        except Exception:
+            pass
+        return self.ok
+
+    def probe_thumbs(self, classes, delay=0.5):
+        """Ask for an armour/clothing thumbnail for each class not already known, one at a
+        time, gently. Keeps the ones that exist. Returns how many were found."""
+        import time
+        known = set(self.ids)
+        found = []
+        for c in dict.fromkeys(c for c in classes if c and c.lower() not in known):
+            try:
+                req = urllib.request.Request(f"{self.BASE}thumbs/sc/{c}.webp", headers=_UA, method="HEAD")
+                with urllib.request.urlopen(req, timeout=15, context=_SSL) as r:
+                    if r.status == 200 and "image" in (r.headers.get("Content-Type") or ""):
+                        found.append(c)
+            except Exception:
+                pass
+            time.sleep(delay)
+        if found:
+            try:
+                d = json.load(open(self.cache_path, encoding="utf-8"))
+            except Exception:
+                d = {}
+            d["t"] = sorted(set(d.get("t") or []) | set(found))
+            json.dump(d, open(self.cache_path, "w", encoding="utf-8"))
+            self._apply(d)
+        return len(found)
+
+    def art(self, cls):
+        """["x", id, kind] for the page, None when they have no icon for this class."""
+        hit = self.ids.get((cls or "").lower())
+        return ["x", hit[1], hit[0]] if hit else None
+
+    def payload(self):
+        return {"base": self.BASE, "v": self.ver} if self.ok else None
 
 
 class BlueprintIndex:
@@ -413,7 +620,11 @@ _GUN_TYPE_RULES = (
 
 
 def gun_class_labels(cls, name=""):
-    """Return (type, ammo) e.g. ('Assault Rifle','Energy') for a gun class id."""
+    """Return (type, ammo) e.g. ('Assault Rifle','Energy (Laser)') for a gun class id.
+    The wiki's personal_weapon data when the index has it, else a guess from the class."""
+    g = ITEMS.gun(cls) if ITEMS is not None and hasattr(ITEMS, "gun") else None
+    if g and g[0]:
+        return g[0], g[1] or ""
     n = (cls + " " + (name or "")).lower()
     gtype = ""
     for key, label in _GUN_TYPE_RULES:
@@ -512,11 +723,31 @@ SHIP_ALIAS_CLS = {"ANVL_Hornet_F7_Mk2_Collector": "F7C-M Super Hornet Mk II",  #
                   "ANVL_Lightning_F8C": "F8C Lightning"}   # PYAM Exec and Executive Edition too
 SHIP_ALIAS_NAME = {"f7 hornet mk wikelo": "F7C-M Super Hornet Mk II"}
 
+# Hulls flown in game that the RSI matrix does not list yet, keyed by the exact game class.
+# Used only while the loaded matrix has no ship of that name, so a later matrix wins with no
+# code change. Source: api.star-citizen.wiki /vehicles (maker); starcitizen.tools (Hyūn name,
+# career, role: its infobox disagrees with the API, the page wins).
+# size, url and images stay empty: the wiki gives a numeric size class and no art.
+SHIP_EXTRA = {
+    "DRAK_Marauder": {"name": "Marauder", "man": "Drake Interplanetary", "code": "DRAK",
+                      "url": "", "size": "", "type": "Combat", "focus": "Medium Fighter",
+                      "img_small": "", "img_large": ""},
+    "GAMA_Hyun": {"name": "Hyūn", "man": "Gatac Manufacture", "code": "GAMA",
+                  "url": "", "size": "", "type": "Industrial", "focus": "Mining / Salvage",
+                  "img_small": "", "img_large": ""},
+}
+
 _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5"}
 _MK_RE = re.compile(r"\bmk\.?\s*(iv|iii|ii|i|v)\b", re.I)
 
 
+def _fold(x):
+    # "Hyūn" -> "Hyun": crew-channel names carry no accents
+    return unicodedata.normalize("NFKD", x).encode("ascii", "ignore").decode()
+
+
 def _norm(x):
+    x = _fold(x)
     # normalise "Mk II" / "Mk2" to a common form so game classes (arabic) match
     # the RSI matrix (roman): "F7C-M Super Hornet Mk II" <-> "Hornet_F7CM_Mk2".
     x = _MK_RE.sub(lambda m: "mk" + _ROMAN[m.group(1).lower()], x.lower())
@@ -552,6 +783,7 @@ class ShipIndex:
         self.cache_path = cache or os.path.join(SCRIPT_DIR, "sc_ship_matrix.json")
         self.by_code = {}
         self.by_name = {}
+        self.extra = {}         # SHIP_EXTRA entries in use
         self._resolved = {}     # class -> record cache
         self.ok = False
         self.fetched = None
@@ -560,7 +792,8 @@ class ShipIndex:
         data, fetched = None, None
         if os.path.isfile(self.cache_path):
             try:
-                raw = json.load(open(self.cache_path, encoding="utf-8"))
+                with open(self.cache_path, encoding="utf-8") as fh:
+                    raw = json.load(fh)
                 # {"fetched": date, "ships": [...]} since parser 17; a bare list before
                 data, fetched = (raw.get("ships"), raw.get("fetched")) if isinstance(raw, dict) else (raw, None)
             except Exception:
@@ -577,6 +810,13 @@ class ShipIndex:
             s["name"] = (s.get("name") or "").strip()   # RSI data has stray spaces
             self.by_code.setdefault(s["code"], []).append(s)
             self.by_name[s["name"]] = s
+        # hulls the matrix lacks; exact class only, so suffixed classes never match them
+        listed = {_norm(n) for n in self.by_name}
+        self.extra = {c: dict(r) for c, r in SHIP_EXTRA.items()
+                      if _norm(r["name"]) not in listed
+                      and _norm(r["man"] + r["name"]) not in listed}
+        for r in self.extra.values():
+            self.by_name[r["name"]] = r
         self.ok = True
         return True
 
@@ -652,6 +892,8 @@ class ShipIndex:
             # game manufacturer code differs from the matrix (Fury MISC->MRAI,
             # Nox XIAN->XNAA, Stinger VNCL->ESPR): match the model across all ships
             rec = self._best(list(self.by_name.values()), tokens, strict=True)
+        if rec is None:
+            rec = self.extra.get(base)      # hull the matrix doesn't list
         self._resolved[cls] = rec
         return rec
 
@@ -662,13 +904,13 @@ class ShipIndex:
         key = "@" + name
         if key in self._resolved:
             return self._resolved[key]
-        low, best = " " + re.sub(r"\s+", " ", name.lower()) + " ", None
+        low, best = " " + re.sub(r"\s+", " ", _fold(name).lower()) + " ", None
         alias = next((n for ph, n in SHIP_ALIAS_NAME.items() if ph in low), None)
         if alias in self.by_name:
             self._resolved[key] = self.by_name[alias]
             return self.by_name[alias]
         for n, rec in self.by_name.items():
-            if n and f" {n.lower()} " in low and (best is None or len(n) > len(best["name"])):
+            if n and f" {_fold(n).lower()} " in low and (best is None or len(n) > len(best["name"])):
                 best = rec
         if best is None:
             # variants the matrix doesn't list ('Origin 600i', 'Drake Dragonfly Star
@@ -866,6 +1108,70 @@ def wiki_weapon_image(page_title):
     except Exception:
         pass
     return None
+
+
+# starcitizen.tools file names say what a picture shows. A card wants the gun on its
+# own: the standard skin's shop display, a flat lay, a plain background. Not someone
+# aiming it, a roadmap teaser or a WIP render.
+_IMG_BAD = re.compile(
+    r"\b(aiming|inspecting|shooting|ads|sneak|roadmap|wip|concept|newsletter|dev\d*|"
+    r"equipped|bolt from|hanging|advert\w*|citcon|rewards|shot|player|close ?up|vfx|"
+    r"in rifle mode|annotated|monthly report|placeholder\w*|fun military|header|fps|"
+    r"blurred|various angles|showcase|sub-flair|screenshot|min|keyshot|examine|table|"
+    r"mag|ammo box|detail)\b")
+# Guns whose pages name no product shot, and whose other files show someone holding
+# the gun. Pinned to a wiki file by hand.
+GUN_IMG_FILE = {
+    "Parallax Energy Assault Rifle": "Volt Rifle Energy 01 UEE01.jpg",
+    "Quartz Energy SMG": "Volt SMG Energy 01 UEE01.jpg",
+    "Animus Missile Launcher": "APAR-Animus.jpg",
+}
+# shop displays are framed tight on the receiver: a flat lay shows the whole gun
+_IMG_GOOD = (("flat", 4), ("lying", 4), ("laying", 4), ("background", 3), ("cutout", 2),
+             ("cut out", 2), ("on crate", 2), ("gun crate", 2), ("standard skin", 2),
+             ("shop display", 1), ("render", 1), ("on grey", 2), ("on dark", 2))
+
+
+def gun_image_score(fname):
+    """Rank a wiki file name as a gun card picture. Below zero means never use it."""
+    f = " " + re.sub(r"[_]+", " ", (fname or "").lower()) + " "
+    if _IMG_BAD.search(f) or f.strip().endswith(".svg"):
+        return -1
+    s = sum(w for k, w in _IMG_GOOD if k in f)
+    if '"' in f or "%22" in f:          # a named skin's picture
+        s -= 2
+    return s
+
+
+def wiki_gun_image(page_title, size=640, min_score=1):
+    """Thumbnail URL of the best product shot on a gun's starcitizen.tools page, or
+    None when nothing scores min_score. A file named after the gun breaks ties. One call."""
+    if not page_title:
+        return None
+    try:
+        import urllib.parse
+        api = ("https://starcitizen.tools/api.php?action=query&format=json&redirects=1"
+               "&generator=images&gimlimit=500&prop=imageinfo&iiprop=url|size"
+               "&iiurlwidth=" + str(size) + "&titles=" + urllib.parse.quote(page_title))
+        req = urllib.request.Request(api, headers=_UA)
+        d = json.loads(urllib.request.urlopen(req, timeout=20, context=_SSL).read())
+        model = (page_title.split() or [""])[0].lower()
+        best, best_s = None, -1
+        for pg in sorted((d.get("query") or {}).get("pages", {}).values(),
+                         key=lambda p: p.get("title", "")):
+            ii = (pg.get("imageinfo") or [{}])[0]
+            if not ii.get("thumburl") or (ii.get("width") or 0) < 600 \
+                    or (ii.get("width") or 0) < (ii.get("height") or 0):
+                continue                       # tiny or portrait: never a good card
+            fname = pg.get("title", "")[5:]
+            s = gun_image_score(fname)
+            if s >= 0 and model and model in fname.lower():
+                s += 0.5
+            if s > best_s:
+                best, best_s = ii["thumburl"], s
+        return best if best_s >= min_score else None
+    except Exception:
+        return None
 
 
 def wiki_file_logo(filename, size=320):
