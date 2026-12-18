@@ -74,3 +74,7 @@ uex_*.json
 uex_*.json.tmp
 csr_trade_lost.json
 csr_trade_lost.json.tmp
+csr_overlay.json
+csr_overlay.json.tmp
+ocr_shots/
+csr-overlay.log

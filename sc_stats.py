@@ -45,6 +45,8 @@ import sc_names
 import sc_map   # fork: Starmap section
 import sc_trade   # fork: Trade runs section
 import sc_market  # fork: terminal trade advice (UEX prices)
+import sc_overlay  # fork: in-game trade overlay + auto-load timer
+import sc_history  # fork: career history chart on the Overview
 import sc_rawlogs   # fork: raw log archive
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -4255,6 +4257,17 @@ def _trade_ship(cls):
     return SHIPS.display(cls)[0] if SHIPS.ok else cls
 
 
+def _history_ship(key):
+    """(ship name, ship-matrix record) for an aboard key, or None for junk (fork)."""
+    if not _ship_is_cls(key):
+        rec = SHIPS.match_display(key) if SHIPS.ok else None
+        return (rec["name"] if rec else key), rec
+    if is_ship_junk(key):
+        return None
+    name, _man, rec = SHIPS.display(key) if SHIPS.ok else (key, None, None)
+    return name, rec
+
+
 def _ship_display_name(cls):
     """Real ship name for a class id, or None. SHIPS.display() would hand back a
     prettified class for an unmatched model; a crash row must not show that as a name."""
@@ -5550,11 +5563,11 @@ def render_html(data):
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
-            .replace("/*__SCMAP_CSS__*/", sc_map.MAP_CSS + sc_trade.CSS + sc_market.CSS)
+            .replace("/*__SCMAP_CSS__*/", sc_map.MAP_CSS + sc_trade.CSS + sc_market.CSS + sc_history.CSS)
             .replace("<!--__SCMAP_NAV__-->", sc_map.MAP_NAV + sc_trade.NAV)
             .replace("/*__SCMAP_ICON__*/", sc_map.MAP_ICON + sc_trade.ICON)
             .replace("/*__SCMAP_JS__*/", "const SCMAP = " + sc_map.map_payload(resource_dir()) + ";\n" + sc_map.MAP_JS
-                     + sc_trade.JS + sc_market.JS)
+                     + sc_trade.JS + sc_market.JS + sc_history.JS)
             .replace("/*__DATA__*/", payload))
 
 
@@ -8000,7 +8013,7 @@ function secOverview(v){
   const reset = current!=='all' ? `<button class="chart-reset" id="patchReset">↩ View career</button>` : '';
   const chartCard = `<section class="card ov-chart"><h3><span>Playtime by patch <span class="u">— click a bar to filter</span></span>${reset}</h3>`+
     `<div id="patchChart"></div></section>`;
-  $('#content').innerHTML = heroHTML(v)+
+  $('#content').innerHTML = heroHTML(v)+histCardHTML()+   // fork: career chart
     `<div class="row-title">Snapshot <span class="tag">${scopeLabel()}</span></div>`+
     `<div class="ov-mid">${chartCard}${clusterHTML(v)}</div>`+
     showcaseHTML()+`${NOTE}`;
@@ -8015,6 +8028,7 @@ function secOverview(v){
   pbars($('#patchChart'), items, {sel: current==='all'?null:current, fmtY:x=>Math.round(x)+'h',
     onClick:(it)=>{ current = (current===it.key) ? 'all' : it.key; renderPatches(); render(); }});
   const rb=$('#patchReset'); if(rb) rb.onclick=()=>{ current='all'; renderPatches(); render(); };
+  histMount();   // fork: career chart
 }
 
 // Places visited: the game asks for your stored items when you land or dock somewhere,
@@ -10581,6 +10595,7 @@ def generate(out_path, explicit_logs=None, live_path=None, quick=False):
         return None
     sc_trade.STORE_DIR = app_dir()   # fork: lost-cargo marks
     data["trade"] = sc_trade.payload(sessions, place_name, _trade_ship)   # fork: Trade runs
+    data["history"] = sc_history.payload(sessions, _history_ship)   # fork: career chart
     set_progress(0.96, "embedding hull & armament imagery")
     save_img_cache()
     html_out = render_html(data)
@@ -10873,6 +10888,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, sc_market.live_json(resolve_channels(state["live_path"], state["explicit"]) or [],
                                                     place_name, app_dir(),
                                                     self.path.partition("?")[2]))
+            elif p == "/api/overlay":   # fork: in-game overlay data
+                sc_overlay.STORE_DIR = app_dir()
+                self._send(200, sc_overlay.live_json(resolve_channels(state["live_path"], state["explicit"]) or [],
+                                                     place_name, app_dir()))
+            elif p == "/overlay":   # fork: the overlay page (browser or tools/csr_overlay.py)
+                self._send(200, sc_overlay.page(sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))),
+                           "text/html; charset=utf-8")
             elif p == "/api/export":
                 # hand over the accumulated archive as a downloadable backup
                 try:
@@ -10931,6 +10953,16 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/trade/lost":   # fork: hold's "Mark as lost" button
                 sc_trade.STORE_DIR = app_dir()
                 self._send(200, json.dumps(sc_trade.mark_lost(self._body())))
+            elif p in ("/api/overlay/config", "/api/overlay/ocr", "/api/overlay/hide"):   # fork: overlay settings / screen reader / hide key
+                if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                    self._send(415, "{}")   # forces a CORS preflight, so other sites can't post here
+                    return
+                sc_overlay.STORE_DIR = app_dir()
+                if p.endswith("hide"):
+                    self._send(200, json.dumps(sc_overlay.hide()))
+                    return
+                f = sc_overlay.set_config if p.endswith("config") else sc_overlay.set_ocr
+                self._send(200, json.dumps(f(self._body())))
             elif p == "/api/set-folder":           # paste-the-path fallback
                 try:
                     path = json.loads(self._body() or "{}").get("path", "")

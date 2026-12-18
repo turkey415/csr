@@ -87,43 +87,71 @@ def _uex(name, cache_dir):
 #  The last terminal opened, from the live log
 # --------------------------------------------------------------------------- #
 
-_open_cache = {}   # path -> ((size, mtime), opening)
+_open_cache = {}   # path -> scan state; only lines added since the last call are read
+
+
+_scan_lock = threading.Lock()   # the web server is threaded; one reader per log at a time
+
+
+# Log lines that mean you've left the commodity terminal (the game logs no "closed" event).
+MOVED_ON = re.compile(r"<OnRequestFetchVehicles>|Armistice Zone - |<Vehicle Control Flow>|"
+                      r"Player has selected point |Quantum Drive Arrived|LandingArea_\w+StowingVehicle")
 
 
 def last_opening(path):
     """{t, where (code), items: {game name: [box sizes]}} for the newest terminal opening."""
+    with _scan_lock:
+        return _last_opening(path)
+
+
+def _last_opening(path):
     try:
         st = os.stat(path)
     except OSError:
         return None
-    sig = (st.st_size, int(st.st_mtime))
-    hit = _open_cache.get(path)
-    if hit and hit[0] == sig:
-        return hit[1]
-    where = picked = opening = None
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            if "AddingCommodityBox" in line:
-                m, t = BOX.search(line), TS.match(line)
-                if not m or not t:
-                    continue
-                shop, raw, sizes = m.groups()
-                t = t.group(1)
-                # a new opening starts when the shop changes or a few seconds pass
-                if not opening or opening["shop"] != shop or \
-                        (sc_trade._dt(t) - sc_trade._dt(opening["t"])).total_seconds() > 5:
-                    opening = {"t": t, "shop": shop, "where": where, "items": {}}
-                opening["t"] = t
-                opening["items"][raw] = [int(x) for x in re.findall(r"boxSize\[(\d+)\]", sizes)]
-            elif (x := sc_trade.LOC_INV.search(line)):
-                where = x.group(1)
-            elif (x := sc_trade.QT_PICK.search(line)):
-                picked = x.group(1)
-            elif sc_trade.QT_ARRIVED in line and picked:
-                where = picked
-            elif "<Join PU>" in line:
-                where = picked = None
-    _open_cache[path] = (sig, opening)
+    s = _open_cache.get(path)
+    if not s or s["ino"] != st.st_ino or st.st_size < s["off"]:   # new or restarted log
+        s = _open_cache[path] = {"ino": st.st_ino, "off": 0, "where": None, "picked": None, "opening": None}
+    if st.st_size == s["off"]:
+        return s["opening"]
+    where, picked, opening = s["where"], s["picked"], s["opening"]
+    with open(path, "rb") as fb:
+        fb.seek(s["off"])
+        chunk = fb.read(st.st_size - s["off"])
+    end = chunk.rfind(b"\n") + 1          # leave a half-written last line for next time
+    s["off"] += end
+    for line in chunk[:end].decode("utf-8", "replace").splitlines():
+        if opening and (MOVED_ON.search(line) or "<Join PU>" in line) and not opening.get("left"):
+            t = TS.match(line)
+            if t:
+                opening["left"] = t.group(1)   # walked off: hangar/ship terminal, zone change, flying
+        if "AddingCommodityBox" in line:
+            m, t = BOX.search(line), TS.match(line)
+            if not m or not t:
+                continue
+            shop, raw, sizes = m.groups()
+            t = t.group(1)
+            # a new opening starts when the shop changes or a few seconds pass
+            if not opening or opening["shop"] != shop or \
+                    (sc_trade._dt(t) - sc_trade._dt(opening["t"])).total_seconds() > 5:
+                opening = {"t": t, "shop": shop, "where": where, "items": {}}
+            opening["t"] = opening["active"] = t
+            opening["left"] = None
+            opening["items"][raw] = [int(x) for x in re.findall(r"boxSize\[(\d+)\]", sizes)]
+            continue
+        if opening and "CEntityComponentCommodityUIProvider" in line:   # still using the terminal
+            t = TS.match(line)
+            if t:
+                opening["active"], opening["left"] = t.group(1), None
+        elif (x := sc_trade.LOC_INV.search(line)):
+            where = x.group(1)
+        elif (x := sc_trade.QT_PICK.search(line)):
+            picked = x.group(1)
+        elif sc_trade.QT_ARRIVED in line and picked:
+            where = picked
+        elif "<Join PU>" in line:
+            where = picked = None
+    s.update(where=where, picked=picked, opening=opening)
     return opening
 
 
