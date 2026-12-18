@@ -10652,7 +10652,7 @@ function inEra(e, k){
   else { const f=(A().patches[k]||{}).first, s=((A().eras||{})['since-'+m[2]]||{}).first; after=!!(f&&s&&f>=s); }
   return m[1]==='since' ? after : !after;
 }
-function defaultScope(){ return Object.keys(A().eras||{}).find(k=>k.startsWith('since-'))||'all'; }
+function defaultScope(){ return 'all'; }   // fork: open on the whole career (upstream opens on 'since the latest wipe'; still in the patch menu)
 // full label for headings and the dropdown
 function pLabel(p){
   if(p==='all') return 'Career';
