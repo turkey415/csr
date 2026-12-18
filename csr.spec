@@ -13,6 +13,9 @@ datas = []
 for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_blueprints.json", "sc_missions.json", "sc_map.json", "sc_commodities.json", "sc_fonts_embed.css"):
     if os.path.isfile(f):
         datas.append((f, "."))
+for f in ("dossier/dossier.html", "dossier/fonts.css"):   # fork: dossier page
+    if os.path.isfile(f):
+        datas.append((f, "dossier"))
 
 a = Analysis(
     ["sc_stats.py"],
