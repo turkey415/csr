@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [2.0.0-beta.2.1] — 2026-12-18 (turkey415 fork)
+
+First Windows build of the fork: upstream 2.0.0-beta.2 plus the fork's own sections.
+
+### Added
+- **Starmap**, **Trade Runs** (profit per run, live cargo, best place to sell), **Career
+  history** chart and **Dossier** videos.
+- The raw logs Star Citizen deletes are kept in `CSR-data`.
+
+### Changed
+- The new-version notice follows the fork's releases.
+
 ## [2.0.0-beta.2] — 2026-11-26
 
 ### Added

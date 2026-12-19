@@ -43,7 +43,7 @@ for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_blueprints.json", "sc
           "sc_xparrow.json", "sc_map.json", "sc_commodities.json", "sc_fonts_embed.css"):   # fork: + sc_map, sc_commodities
     if os.path.isfile(f):
         datas.append((f, "."))
-for f in ("dossier/dossier.html", "dossier/fonts.css"):   # fork: dossier page
+for f in ("dossier/dossier.html", "dossier/short.html", "dossier/fonts.css"):   # fork: dossier page
     if os.path.isfile(f):
         datas.append((f, "dossier"))
 
@@ -56,9 +56,10 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
+    # fork: numpy stays in, the dossier soundtrack needs it
     # the folder picker now shells out to PowerShell, so Tcl/Tk isn't needed —
     # excluding tkinter drops ~3-4 MB from the exe
-    excludes=["matplotlib", "numpy", "PIL", "pandas",
+    excludes=["matplotlib", "PIL", "pandas",
               "tkinter", "_tkinter", "tkinter.filedialog", "Tkinter", "turtle"],
     noarchive=False,
 )

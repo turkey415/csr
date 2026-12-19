@@ -68,7 +68,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.2"
+CSR_VERSION = "2.0.0-beta.2.1"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -586,8 +586,8 @@ def remember_folder(path):
 # --- new versions ----------------------------------------------------------------------
 # One GitHub API call every 6 hours while CSR runs. The answer is cached in
 # sc_updates.json. "check_updates": false in csr_config.json turns it off.
-CSR_RELEASES_API = "https://api.github.com/repos/archelium/csr/releases?per_page=30"
-CSR_RELEASES_PAGE = "https://github.com/archelium/csr/releases"
+CSR_RELEASES_API = "https://api.github.com/repos/turkey415/csr/releases?per_page=30"   # fork: its own releases
+CSR_RELEASES_PAGE = "https://github.com/turkey415/csr/releases"
 UPDATES_FILE = "sc_updates.json"
 UPDATE_CHECK_S = 6 * 3600
 _UPDATES = {"t": 0.0, "releases": None, "loaded": False}

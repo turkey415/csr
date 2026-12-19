@@ -1,0 +1,52 @@
+# Builds CSR.exe on Windows. A pushed v* tag also makes a draft GitHub release.
+name: Windows release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest discover -s tests
+        env:
+          PYTHONUTF8: "1"
+
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tag matches the version in the code
+        if: github.ref_type == 'tag'
+        run: python -c "import os,re; r=lambda f,p: re.search(p,open(f,encoding='utf-8').read(),re.M).group(1); t=os.environ['GITHUB_REF_NAME'][1:]; a=r('sc_stats.py', r'^CSR_VERSION = .([^\x22]+)'); b=r('make_release.py', r'^VERSION = .([^\x22]+)'); assert t==a==b, (t,a,b)"
+      - run: python -m pip install pyinstaller numpy
+      - run: python -m PyInstaller csr.spec --noconfirm --clean
+      - name: Start the exe and load its pages
+        run: python tools/smoke_exe.py dist/CSR.exe
+      - run: python make_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CSR-windows
+          path: |
+            CSR-v*.zip
+            CSR-v*.sha256.txt
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" CSR-v*.zip CSR-v*.sha256.txt --verify-tag --draft --title "CSR $GITHUB_REF_NAME (turkey415 fork)" --notes "Windows build. Extract the zip and run CSR.exe."
